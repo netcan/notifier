@@ -14,10 +14,13 @@ export function createMessagesRouter(client: FeishuClient): Router {
       return;
     }
 
+    const payload = toFeishuPayload(parsed.data);
+
     try {
-      await client.send(toFeishuPayload(parsed.data));
+      await client.send(payload);
       res.json({ success: true });
     } catch (error) {
+      req.log.error({ err: error }, "feishu send failed");
       if (error instanceof FeishuError) {
         res.status(502).json({ error: "feishu_error", detail: `${error.statusCode}: ${error.statusMessage}` });
         return;

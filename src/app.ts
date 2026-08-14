@@ -16,6 +16,10 @@ export function createApp(client: FeishuClient): express.Express {
       res.status(400).json({ error: "invalid_json", detail: "malformed JSON body" });
       return;
     }
+    if (err instanceof Error && "type" in err && err.type === "entity.too.large") {
+      res.status(413).json({ error: "payload_too_large", detail: "request body too large" });
+      return;
+    }
     res.status(500).json({ error: "internal_error", detail: "unexpected error" });
   });
 

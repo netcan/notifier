@@ -60,6 +60,15 @@ describe("POST /api/v1/messages", () => {
     expect(res.body.error).toBe("invalid_json");
   });
 
+  it("returns 413 for oversized body", async () => {
+    const res = await request(app)
+      .post("/api/v1/messages")
+      .send({ type: "text", text: "a".repeat(1_100_000) });
+    expect(res.status).toBe(413);
+    expect(res.body.error).toBe("payload_too_large");
+    expect(res.body.detail).toBe("request body too large");
+  });
+
   it("returns 502 with feishu detail on feishu failure", async () => {
     const pool = agent.get("https://open.feishu.cn");
     pool.intercept({

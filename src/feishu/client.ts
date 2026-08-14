@@ -55,7 +55,7 @@ export class FeishuClient {
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (error) {
-      throw new Error("feishu network error", { cause: error });
+      throw new Error(`feishu network error: ${(error as Error).message}`, { cause: error });
     }
 
     if (response.status !== 200) {
