@@ -382,7 +382,7 @@ describe("toWechatText", () => {
   });
 
   it("filters markdown to plain text", () => {
-    expect(convert.toWechatText({ type: "markdown", markdown: "~~删掉~~ **保留**" })).toBe(" **保留**");
+    expect(convert.toWechatText({ type: "markdown", markdown: "###### deep **保留** ![img](http://x/y.png)" })).toBe("deep **保留** ");
   });
 
   it("renders post as markdown then filters", () => {
