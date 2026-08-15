@@ -67,8 +67,8 @@ src/
 │   │   ├── util/{logger,random,redact}.js
 │   │   └── storage/state-dir.js
 │   ├── shims.ts           # normalizeAccountId / withFileLock 本地实现（~40 行）
-│   ├── login.ts           # 启动无 token → 终端打印二维码等待扫码
-│   ├── client.ts          # WechatClient：send(text)、health、token 状态
+│   ├── login.ts           # 登录管理：启动出码 + token 失效自动重登（互斥、超时）
+│   ├── client.ts          # WechatClient：send(text)、health、token 状态、失效上报
 │   └── convert.ts         # post/card → markdown → 纯文本
 └── routes/messages.ts     # 改为多渠道分发
 ```
@@ -112,9 +112,16 @@ src/
 
 ## 微信登录生命周期
 
-- 启动时若无 token（`WECHAT_STATE_DIR` 下）→ 终端打印二维码（`qrcode-terminal`）等待扫码，登录成功后 token 落盘，服务继续启动
-- 运行中 token 过期 → `health()` 标记未登录，发送返回渠道错误（502），日志告警；重启触发重新出码
-- 登录状态不阻塞服务启动：无 token 时微信渠道标记不可用，其他渠道正常服务，二维码一直打印直到扫成功（或超时 10 分钟放弃）
+登录由独立组件 `login.ts` 统一管理（含启动登录与运行中重登两个入口），全程异步、不阻塞其他渠道：
+
+- **启动时**：无 token → 终端打印二维码（`qrcode-terminal`）等待扫码，登录成功后 token 落盘，服务继续启动；登录状态不阻塞服务启动，无 token 时微信渠道标记不可用，其他渠道正常服务
+- **运行中 token 失效自动重登**：
+  - 检测：`send` 返回 iLink 错误码 `ret === -14`（`STALE_TOKEN_ERRCODE`）判定 token 失效
+  - 触发：后台自动打印新二维码等待扫码，超时（10 分钟）放弃并保持"未登录"状态，等待下次发送失败再次触发
+  - 互斥：同一时间只允许一个登录流程（并发触发合并为一次）
+  - 登录成功后新 token 落盘，微信渠道自动恢复
+- **重登期间发送**：快速失败 `502 wechat_not_logged_in`，不排队
+- **飞书通路完全独立**：微信登录/重登/失效均不影响飞书渠道任何行为
 
 ### 环境变量
 
@@ -130,6 +137,8 @@ src/
 
 - zod 校验失败 → 400
 - 微信渠道错误统一 `WechatError`（含 token 失效、iLink 返回错误、网络错误）→ 502 `wechat_error`
+- 未登录/重登中发送 → 502 `wechat_not_logged_in`（快速失败，不排队）
+- token 失效（`ret === -14`）→ 触发自动重登，不阻塞其他渠道
 - 广播模式单渠道失败不阻塞其他渠道，响应聚合各渠道结果
 - 兜底 500 中间件
 
@@ -142,8 +151,8 @@ src/
 
 - `convert.test.ts`：post / card → markdown → 纯文本转换；text / markdown 直通
 - `client.test.ts`：mock `apiPostFetch`（vi.mock），覆盖发送成功、iLink 错误、token 失效
-- `login.test.ts`：登录状态机（无 token → 出码 → 登录成功落盘 / 超时放弃）
-- `api.test.ts`：channel 路由、`to` 必填校验、广播部分失败聚合、仅微信配置时飞书渠道缺省
+- `login.test.ts`：登录状态机——启动无 token 出码、登录成功落盘、超时放弃、运行中 token 失效自动重登（互斥合并、重登期间发送快速失败）
+- `api.test.ts`：channel 路由、`to` 必填校验、广播部分失败聚合、仅微信配置时飞书渠道缺省、重登期间飞书不受影响
 - 脚本：`npm test`、`npm run lint`、`npm run typecheck`
 
 ## 明确不做（YAGNI）
