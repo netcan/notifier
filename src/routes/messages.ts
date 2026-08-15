@@ -40,6 +40,7 @@ export function createMessagesRouter(channels: Channels): Router {
         results[target.id] = "ok";
       } catch (error) {
         const message = error instanceof Error ? error.message : "unknown error";
+        req.log.error({ err: error, channel: target.id }, "channel send failed");
         results[target.id] = `failed: ${message}`;
         firstError ??= { id: target.id, message };
       }

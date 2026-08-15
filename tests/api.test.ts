@@ -126,14 +126,32 @@ describe("POST /api/v1/messages — channel routing", () => {
     (channels.wechat!.send as ReturnType<typeof vi.fn>).mockRejectedValue(
       new Error("wechat_not_logged_in"),
     );
-    const app = createApp(channels);
-    const res = await request(app)
-      .post("/api/v1/messages")
-      .send({ type: "text", text: "hi", to: "wxid_1" });
-    expect(res.status).toBe(502);
-    expect(res.body.error).toBe("wechat_error");
-    expect(res.body.results).toEqual({ feishu: "ok", wechat: "failed: wechat_not_logged_in" });
-    expect(channels.feishu!.send).toHaveBeenCalledTimes(1);
+    const writeSpy = vi.spyOn(process.stdout, "write");
+    try {
+      const app = createApp(channels);
+      const res = await request(app)
+        .post("/api/v1/messages")
+        .send({ type: "text", text: "hi", to: "wxid_1" });
+      expect(res.status).toBe(502);
+      expect(res.body.error).toBe("wechat_error");
+      expect(res.body.results).toEqual({ feishu: "ok", wechat: "failed: wechat_not_logged_in" });
+      expect(channels.feishu!.send).toHaveBeenCalledTimes(1);
+      const anyWrittenChunkContaining = (needle: string) =>
+        writeSpy.mock.calls.some(
+          ([chunk]) => typeof chunk === "string" && chunk.includes(needle),
+        );
+      expect(anyWrittenChunkContaining("channel send failed")).toBeTruthy();
+      expect(
+        writeSpy.mock.calls.some(
+          ([chunk]) =>
+            typeof chunk === "string" &&
+            chunk.includes("channel send failed") &&
+            chunk.includes('"channel":"wechat"'),
+        ),
+      ).toBeTruthy();
+    } finally {
+      writeSpy.mockRestore();
+    }
   });
 
   it("unavailable wechat channel fails fast without calling send", async () => {

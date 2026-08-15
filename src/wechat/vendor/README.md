@@ -11,7 +11,7 @@
 | `auth/accounts.js` | `import { normalizeAccountId } from "openclaw/plugin-sdk/account-id"` → `"../shims.js"` |
 | `auth/pairing.js` | `import { withFileLock } from "openclaw/plugin-sdk/infra-runtime"` → `"../shims.js"` |
 | `util/logger.js` | `import { resolvePreferredOpenClawTmpDir } from "openclaw/plugin-sdk/infra-runtime"` → `"../shims.js"` |
-| `storage/state-dir.js` | `resolveStateDir()` 改为读 `WECHAT_STATE_DIR` env，默认 `./data/wechat` |
+| `storage/state-dir.js` | `resolveStateDir()` 改为读 `WECHAT_STATE_DIR` env，默认 `./data/wechat`；顺带删除了不再使用的 `os` import 与旧注释 |
 
 `accounts.js` 中 `triggerWeixinChannelReload` 的动态 import 字符串保留原样（永不被调用）。
 

@@ -44,6 +44,9 @@ export class WechatLoginManager {
   }
 
   async ensureLoggedIn(): Promise<boolean> {
+    if (this.loginInProgress) {
+      return this.status === "logged_in";
+    }
     if (this.hasToken()) {
       this.status = "logged_in";
       return true;

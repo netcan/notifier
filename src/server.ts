@@ -7,7 +7,7 @@ const config = loadConfig(process.env);
 
 const { channels, wechatLogin } = buildChannels(config);
 
-if (wechatLogin && config.wechat?.autoLogin) {
+if (wechatLogin) {
   void wechatLogin.ensureLoggedIn();
 }
 

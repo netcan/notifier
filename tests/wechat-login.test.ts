@@ -87,6 +87,17 @@ describe("WechatLoginManager", () => {
     expect(manager.getStatus()).toBe("logged_in");
   });
 
+  it("token path works regardless of autoLogin", async () => {
+    const root = path.join(stateDir, "openclaw-weixin");
+    fs.mkdirSync(path.join(root, "accounts"), { recursive: true });
+    fs.writeFileSync(path.join(root, "accounts.json"), JSON.stringify(["bot-1-im.bot"]));
+    fs.writeFileSync(path.join(root, "accounts", "bot-1-im.bot.json"), JSON.stringify({ token: "tok123" }));
+
+    const manager = new loginMod.WechatLoginManager({ autoLogin: false });
+    await expect(manager.ensureLoggedIn()).resolves.toBe(true);
+    expect(manager.getStatus()).toBe("logged_in");
+  });
+
   it("logs in via QR and persists account", async () => {
     mockQrFlow({});
     const displayQr = vi.fn();
