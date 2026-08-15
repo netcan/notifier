@@ -1127,9 +1127,25 @@ describe("loadConfig", () => {
 `tests/registry.test.ts`:
 
 ```ts
-import { describe, expect, it, vi } from "vitest";
-import { buildChannels } from "../src/channels/registry.js";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { MockAgent, setGlobalDispatcher } from "undici";
 import type { Config } from "../src/config.js";
+
+const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "wechat-registry-"));
+
+let registry: typeof import("../src/channels/registry.js");
+
+beforeAll(async () => {
+  process.env.WECHAT_STATE_DIR = stateDir;
+  registry = await import("../src/channels/registry.js");
+});
+
+afterAll(() => {
+  fs.rmSync(stateDir, { recursive: true, force: true });
+});
 
 function makeConfig(partial: Partial<Config>): Config {
   return { feishu: { webhookUrl: "https://open.feishu.cn/hook/x" }, port: 3000, ...partial };
@@ -1137,32 +1153,57 @@ function makeConfig(partial: Partial<Config>): Config {
 
 describe("buildChannels", () => {
   it("builds feishu channel only when wechat absent", () => {
-    const { channels, wechatLogin } = buildChannels(makeConfig({}));
+    const { channels, wechatLogin } = registry.buildChannels(makeConfig({}));
     expect(channels.feishu?.id).toBe("feishu");
     expect(channels.wechat).toBeUndefined();
     expect(wechatLogin).toBeUndefined();
   });
 
   it("builds wechat channel when wechat configured", () => {
-    const { channels, wechatLogin } = buildChannels(makeConfig({ wechat: { autoLogin: true } }));
+    const { channels, wechatLogin } = registry.buildChannels(makeConfig({ wechat: { autoLogin: true } }));
     expect(channels.wechat?.id).toBe("wechat");
     expect(wechatLogin).toBeDefined();
   });
 
   it("feishu channel is always available", () => {
-    const { channels } = buildChannels(makeConfig({}));
+    const { channels } = registry.buildChannels(makeConfig({}));
     expect(channels.feishu?.isAvailable()).toBe(true);
   });
 
-  it("wechat channel converts and delegates to client", async () => {
-    const { channels } = buildChannels(makeConfig({ wechat: { autoLogin: true } }));
-    const wechat = channels.wechat!;
-    const sendSpy = vi.spyOn(wechat, "send");
-    await wechat.send({ type: "text", text: "hello" }, { to: "wxid_1" });
-    expect(sendSpy).toHaveBeenCalled();
+  it("wechat channel sends text through the real client", async () => {
+    const root = path.join(stateDir, "openclaw-weixin");
+    fs.mkdirSync(path.join(root, "accounts"), { recursive: true });
+    fs.writeFileSync(path.join(root, "accounts.json"), JSON.stringify(["bot-1-im.bot"]));
+    fs.writeFileSync(
+      path.join(root, "accounts", "bot-1-im.bot.json"),
+      JSON.stringify({ token: "tok123", baseUrl: "https://ilinkai.weixin.qq.com" }),
+    );
+
+    const agent = new MockAgent();
+    agent.disableNetConnect();
+    setGlobalDispatcher(agent);
+    let captured: Record<string, unknown> = {};
+    agent.get("https://ilinkai.weixin.qq.com").intercept({
+      path: "/ilink/bot/sendmessage",
+      method: "POST",
+    }).reply((opts) => {
+      captured = JSON.parse(opts.body as string) as Record<string, unknown>;
+      return { statusCode: 200, data: '{"ret":0}' };
+    });
+
+    const { channels } = registry.buildChannels(makeConfig({ wechat: { autoLogin: true } }));
+    await channels.wechat!.send({ type: "text", text: "hello" }, { to: "wxid_1" });
+
+    const msg = captured.msg as Record<string, unknown>;
+    expect(msg.to_user_id).toBe("wxid_1");
+    const items = msg.item_list as Array<Record<string, unknown>>;
+    expect(items[0]?.text_item).toEqual({ text: "hello" });
+    agent.close();
   });
 });
 ```
+
+注意：`registry` 及其依赖（vendored 模块 + logger）在模块加载时读取 `WECHAT_STATE_DIR`，因此必须在动态 `import()` 之前设置 env（模式同 Task 3/4）。
 
 - [ ] **Step 2: 运行确认失败**
 
@@ -1299,8 +1340,6 @@ WECHAT_STATE_DIR=./data/wechat
 WECHAT_AUTO_LOGIN=true
 PORT=3000
 ```
-
-注意：registry 测试中 `wechat.send` 用 `vi.spyOn` 仅验证委托存在；`client.hasToken()` 为 false 时该用例实际会抛 `WechatError`——因此该用例只断言 spy 被调用（send 内部先做转换再抛错，不满足断言则说明通道未装配）。若实现按上述代码，`sendSpy` 会先拦截，`toHaveBeenCalled` 恒真；为测真实链路，可在该用例中先 `fs.mkdirSync` 写入假账户文件（需设置 `process.env.WECHAT_STATE_DIR` 并动态 import registry，模式同 Task 3/4）。两种方式均可，以测试通过为准。
 
 - [ ] **Step 4: 运行确认通过**
 
@@ -1813,4 +1852,4 @@ git commit -m "feat: wire wechat login into server entrypoint and document"
 
 - Spec 覆盖：vendoring（Task 1）、转换 post/card→markdown（Task 2）、发送/错误/失效检测（Task 3）、启动出码 + 运行中自动重登 + 互斥 + 超时 + 飞书独立（Task 4/7）、渠道抽象与配置（Task 5）、channel/to 字段与广播聚合（Task 6）、README（Task 7）
 - 类型一致性：`Channel.send(body, opts: SendOptions)`、`Channels`、`WechatError.kind`、`WechatLoginManager` 各方法在 Task 3/4/5/6 间一致
-- 已知取舍：stale token 通过错误消息 `ret=-14` 字符串判定（上游常量 -14）；`vi.spyOn` 委托用例仅为装配冒烟；`triggerWeixinChannelReload` 动态 import 保留但永不被调用
+- 已知取舍：stale token 通过错误消息 `ret=-14` 字符串判定（上游常量 -14）；`triggerWeixinChannelReload` 动态 import 保留但永不被调用
