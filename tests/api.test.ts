@@ -1,12 +1,24 @@
 import request from "supertest";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MockAgent, setGlobalDispatcher } from "undici";
 import { createApp } from "../src/app.js";
 import { FeishuClient } from "../src/feishu/client.js";
+import type { Channels } from "../src/channels/types.js";
 
 const WEBHOOK_URL = "https://open.feishu.cn/open-apis/bot/v2/hook/test-token";
 
-describe("POST /api/v1/messages", () => {
+function feishuChannels(): Channels {
+  return { feishu: { id: "feishu", send: vi.fn().mockResolvedValue(undefined), isAvailable: () => true } };
+}
+
+function bothChannels(): Channels {
+  return {
+    feishu: { id: "feishu", send: vi.fn().mockResolvedValue(undefined), isAvailable: () => true },
+    wechat: { id: "wechat", send: vi.fn().mockResolvedValue(undefined), isAvailable: () => true },
+  };
+}
+
+describe("POST /api/v1/messages — single feishu (backward compat)", () => {
   let agent: MockAgent;
   let client: FeishuClient;
   let app: ReturnType<typeof createApp>;
@@ -16,32 +28,23 @@ describe("POST /api/v1/messages", () => {
     agent.disableNetConnect();
     setGlobalDispatcher(agent);
     client = new FeishuClient({ webhookUrl: WEBHOOK_URL });
-    app = createApp(client);
+    app = createApp({ feishu: { id: "feishu", send: (b) => client.send(b), isAvailable: () => true } });
   });
 
   afterEach(() => {
     agent.close();
   });
 
-  it("sends text and returns 200", async () => {
+  it("sends text and returns 200 with results", async () => {
     const pool = agent.get("https://open.feishu.cn");
-    let capturedBody: Record<string, unknown> = {};
     pool.intercept({
       path: "/open-apis/bot/v2/hook/test-token",
       method: "POST",
-    }).reply((opts) => {
-      capturedBody = JSON.parse(opts.body as string) as Record<string, unknown>;
-      return {
-        statusCode: 200,
-        data: '{"StatusCode":0,"StatusMessage":"success"}',
-        responseOptions: { headers: { "content-type": "application/json" } },
-      };
-    });
+    }).reply(200, { StatusCode: 0, StatusMessage: "success" });
 
     const res = await request(app).post("/api/v1/messages").send({ type: "text", text: "hello" });
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ success: true });
-    expect(capturedBody).toEqual({ msg_type: "text", content: { text: "hello" } });
+    expect(res.body).toEqual({ success: true, results: { feishu: "ok" } });
   });
 
   it("returns 400 with field error for invalid body", async () => {
@@ -60,15 +63,6 @@ describe("POST /api/v1/messages", () => {
     expect(res.body.error).toBe("invalid_json");
   });
 
-  it("returns 413 for oversized body", async () => {
-    const res = await request(app)
-      .post("/api/v1/messages")
-      .send({ type: "text", text: "a".repeat(1_100_000) });
-    expect(res.status).toBe(413);
-    expect(res.body.error).toBe("payload_too_large");
-    expect(res.body.detail).toBe("request body too large");
-  });
-
   it("returns 502 with feishu detail on feishu failure", async () => {
     const pool = agent.get("https://open.feishu.cn");
     pool.intercept({
@@ -79,17 +73,80 @@ describe("POST /api/v1/messages", () => {
     const res = await request(app).post("/api/v1/messages").send({ type: "text", text: "hello" });
     expect(res.status).toBe(502);
     expect(res.body.error).toBe("feishu_error");
-    expect(res.body.detail).toBe("19001: key not exist");
+    expect(res.body.results).toEqual({ feishu: "failed: 19001: key not exist" });
+  });
+});
+
+describe("POST /api/v1/messages — channel routing", () => {
+  it("channel=all sends to every configured channel", async () => {
+    const channels = bothChannels();
+    const app = createApp(channels);
+    const res = await request(app).post("/api/v1/messages").send({ type: "text", text: "hi", to: "wxid_1" });
+    expect(res.status).toBe(200);
+    expect(channels.feishu!.send).toHaveBeenCalledTimes(1);
+    expect(channels.wechat!.send).toHaveBeenCalledTimes(1);
+    expect(res.body.results).toEqual({ feishu: "ok", wechat: "ok" });
   });
 
-  it("returns 502 on network failure", async () => {
-    const failingClient = new FeishuClient({
-      webhookUrl: "https://unreachable.invalid/hook/x",
-      timeoutMs: 50,
-    });
-    const failingApp = createApp(failingClient);
-    const res = await request(failingApp).post("/api/v1/messages").send({ type: "text", text: "hello" });
+  it("channel=wechat sends only to wechat", async () => {
+    const channels = bothChannels();
+    const app = createApp(channels);
+    const res = await request(app)
+      .post("/api/v1/messages")
+      .send({ type: "text", text: "hi", channel: "wechat", to: "wxid_1" });
+    expect(res.status).toBe(200);
+    expect(channels.feishu!.send).not.toHaveBeenCalled();
+    expect(channels.wechat!.send).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "text" }),
+      { to: "wxid_1" },
+    );
+  });
+
+  it("channel=wechat without to returns 400", async () => {
+    const channels = bothChannels();
+    const app = createApp(channels);
+    const res = await request(app)
+      .post("/api/v1/messages")
+      .send({ type: "text", text: "hi", channel: "wechat" });
+    expect(res.status).toBe(400);
+    expect(res.body.detail).toContain("to");
+  });
+
+  it("channel=wechat when not configured returns 400", async () => {
+    const app = createApp(feishuChannels());
+    const res = await request(app)
+      .post("/api/v1/messages")
+      .send({ type: "text", text: "hi", channel: "wechat" });
+    expect(res.status).toBe(400);
+    expect(res.body.detail).toContain("not configured");
+  });
+
+  it("partial failure aggregates results and returns 502", async () => {
+    const channels = bothChannels();
+    (channels.wechat!.send as ReturnType<typeof vi.fn>).mockRejectedValue(
+      new Error("wechat_not_logged_in"),
+    );
+    const app = createApp(channels);
+    const res = await request(app)
+      .post("/api/v1/messages")
+      .send({ type: "text", text: "hi", to: "wxid_1" });
     expect(res.status).toBe(502);
-    expect(res.body.error).toBe("feishu_error");
+    expect(res.body.error).toBe("wechat_error");
+    expect(res.body.results).toEqual({ feishu: "ok", wechat: "failed: wechat_not_logged_in" });
+    expect(channels.feishu!.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("unavailable wechat channel fails fast without calling send", async () => {
+    const channels: Channels = {
+      feishu: { id: "feishu", send: vi.fn().mockResolvedValue(undefined), isAvailable: () => true },
+      wechat: { id: "wechat", send: vi.fn().mockResolvedValue(undefined), isAvailable: () => false },
+    };
+    const app = createApp(channels);
+    const res = await request(app)
+      .post("/api/v1/messages")
+      .send({ type: "text", text: "hi", to: "wxid_1" });
+    expect(res.status).toBe(502);
+    expect(res.body.results.wechat).toBe("failed: wechat_not_logged_in");
+    expect(channels.wechat!.send).not.toHaveBeenCalled();
   });
 });

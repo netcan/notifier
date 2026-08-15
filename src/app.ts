@@ -1,13 +1,13 @@
 import express from "express";
 import { pinoHttp } from "pino-http";
-import type { FeishuClient } from "./feishu/client.js";
+import type { Channels } from "./channels/types.js";
 import { createMessagesRouter } from "./routes/messages.js";
 
-export function createApp(client: FeishuClient): express.Express {
+export function createApp(channels: Channels): express.Express {
   const app = express();
   app.use(pinoHttp({ autoLogging: true }));
   app.use(express.json({ limit: "1mb" }));
-  app.use(createMessagesRouter(client));
+  app.use(createMessagesRouter(channels));
 
   app.use((err: unknown, req: express.Request, res: express.Response, _next: express.NextFunction) => {
     const logger = req.log ?? console;

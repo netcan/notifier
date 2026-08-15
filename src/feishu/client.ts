@@ -6,7 +6,7 @@ export class FeishuError extends Error {
     public readonly statusCode: number,
     public readonly statusMessage: string,
   ) {
-    super(`feishu error ${statusCode}: ${statusMessage}`);
+    super(`${statusCode}: ${statusMessage}`);
     this.name = "FeishuError";
   }
 }

@@ -25,13 +25,20 @@ const cardSchema = z.object({
   card: z.record(z.unknown()),
 });
 
-export const sendMessageSchema = z.discriminatedUnion("type", [
-  textSchema,
-  markdownSchema,
-  postSchema,
-  imageSchema,
-  cardSchema,
-]);
+export const sendMessageSchema = z
+  .object({
+    channel: z.enum(["all", "feishu", "wechat"]).default("all"),
+    to: z.string().min(1).optional(),
+  })
+  .and(
+    z.discriminatedUnion("type", [
+      textSchema,
+      markdownSchema,
+      postSchema,
+      imageSchema,
+      cardSchema,
+    ]),
+  );
 
 export type SendMessageBody = z.infer<typeof sendMessageSchema>;
 

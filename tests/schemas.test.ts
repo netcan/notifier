@@ -42,3 +42,26 @@ describe("formatZodError", () => {
     expect(formatZodError(result.error)).toContain("text");
   });
 });
+
+describe("channel and to fields", () => {
+  it("defaults channel to all", () => {
+    const parsed = sendMessageSchema.safeParse({ type: "text", text: "hello" });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.channel).toBe("all");
+  });
+
+  it("accepts explicit channel and to", () => {
+    const parsed = sendMessageSchema.safeParse({ type: "text", text: "hello", channel: "wechat", to: "wxid_1" });
+    expect(parsed.success).toBe(true);
+  });
+
+  it("rejects invalid channel", () => {
+    const parsed = sendMessageSchema.safeParse({ type: "text", text: "hello", channel: "telegram" });
+    expect(parsed.success).toBe(false);
+  });
+
+  it("rejects empty to", () => {
+    const parsed = sendMessageSchema.safeParse({ type: "text", text: "hello", to: "" });
+    expect(parsed.success).toBe(false);
+  });
+});
