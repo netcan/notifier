@@ -5,9 +5,13 @@ import { FeishuClient } from "./feishu/client.js";
 
 const config = loadConfig(process.env);
 
+if (!config.feishu) {
+  throw new Error("feishu channel is required to start the server");
+}
+
 const client = new FeishuClient({
-  webhookUrl: config.webhookUrl,
-  secret: config.secret,
+  webhookUrl: config.feishu.webhookUrl,
+  secret: config.feishu.secret,
 });
 
 const app = createApp(client);
