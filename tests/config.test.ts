@@ -16,8 +16,13 @@ describe("loadConfig", () => {
   });
 
   it("honours WECHAT_AUTO_LOGIN=false", () => {
-    const cfg = loadConfig({ WECHAT_AUTO_LOGIN: "false" });
+    const cfg = loadConfig({ WECHAT_STATE_DIR: "/tmp/wx", WECHAT_AUTO_LOGIN: "false" });
     expect(cfg.wechat?.autoLogin).toBe(false);
+  });
+
+  it("does not enable wechat from WECHAT_AUTO_LOGIN alone", () => {
+    const cfg = loadConfig({ FEISHU_WEBHOOK_URL: "https://open.feishu.cn/hook/x", WECHAT_AUTO_LOGIN: "false" });
+    expect(cfg.wechat).toBeUndefined();
   });
 
   it("rejects config with no channel", () => {

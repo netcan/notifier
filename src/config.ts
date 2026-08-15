@@ -26,7 +26,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
   const feishu = parsed.data.FEISHU_WEBHOOK_URL
     ? { webhookUrl: parsed.data.FEISHU_WEBHOOK_URL, secret: parsed.data.FEISHU_WEBHOOK_SECRET || undefined }
     : undefined;
-  const wechat = parsed.data.WECHAT_STATE_DIR !== undefined || env.WECHAT_AUTO_LOGIN !== undefined
+  const wechat = parsed.data.WECHAT_STATE_DIR !== undefined
     ? { autoLogin: parsed.data.WECHAT_AUTO_LOGIN }
     : undefined;
   if (!feishu && !wechat) {
