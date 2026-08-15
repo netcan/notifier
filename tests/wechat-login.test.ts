@@ -126,4 +126,32 @@ describe("WechatLoginManager", () => {
     });
     expect(qrFetchCount).toBe(1);
   });
+
+  it("recovers from displayQr errors without unhandled rejection", async () => {
+    mockQrFlow({});
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const manager = new loginMod.WechatLoginManager({
+      autoLogin: true,
+      timeoutMs: 60_000,
+      displayQr: () => {
+        throw new Error("qr display failed");
+      },
+    });
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason);
+    };
+    process.on("unhandledRejection", onUnhandled);
+    try {
+      manager.triggerRelogin();
+      await vi.waitFor(() => {
+        expect(manager.getStatus()).toBe("not_logged_in");
+      });
+      expect(unhandled).toHaveLength(0);
+      expect(errorSpy).toHaveBeenCalled();
+    } finally {
+      process.off("unhandledRejection", onUnhandled);
+      errorSpy.mockRestore();
+    }
+  });
 });

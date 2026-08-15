@@ -62,34 +62,40 @@ export class WechatLoginManager {
     this.loginInProgress = true;
     this.status = "logging_in";
     try {
-      const start = await startWeixinLoginWithQr({ botType: DEFAULT_ILINK_BOT_TYPE });
-      if (!start.qrcodeUrl) {
+      try {
+        const start = await startWeixinLoginWithQr({ botType: DEFAULT_ILINK_BOT_TYPE });
+        if (!start.qrcodeUrl) {
+          this.status = "not_logged_in";
+          return false;
+        }
+        await this.displayQr(start.qrcodeUrl);
+        const wait = await waitForWeixinLogin({
+          sessionKey: start.sessionKey,
+          timeoutMs: this.timeoutMs,
+          verbose: false,
+          botType: DEFAULT_ILINK_BOT_TYPE,
+        });
+        if (wait.connected && wait.botToken && wait.accountId) {
+          const id = normalizeAccountId(wait.accountId);
+          saveWeixinAccount(id, {
+            token: wait.botToken,
+            baseUrl: wait.baseUrl,
+            userId: wait.userId,
+          });
+          registerWeixinAccountId(id);
+          if (wait.userId) {
+            clearStaleAccountsForUserId(id, wait.userId, undefined);
+          }
+          this.status = "logged_in";
+          return true;
+        }
+        this.status = "not_logged_in";
+        return false;
+      } catch (err) {
+        console.error("wechat login failed:", err);
         this.status = "not_logged_in";
         return false;
       }
-      await this.displayQr(start.qrcodeUrl);
-      const wait = await waitForWeixinLogin({
-        sessionKey: start.sessionKey,
-        timeoutMs: this.timeoutMs,
-        verbose: false,
-        botType: DEFAULT_ILINK_BOT_TYPE,
-      });
-      if (wait.connected && wait.botToken && wait.accountId) {
-        const id = normalizeAccountId(wait.accountId);
-        saveWeixinAccount(id, {
-          token: wait.botToken,
-          baseUrl: wait.baseUrl,
-          userId: wait.userId,
-        });
-        registerWeixinAccountId(id);
-        if (wait.userId) {
-          clearStaleAccountsForUserId(id, wait.userId, undefined);
-        }
-        this.status = "logged_in";
-        return true;
-      }
-      this.status = "not_logged_in";
-      return false;
     } finally {
       this.loginInProgress = false;
     }
