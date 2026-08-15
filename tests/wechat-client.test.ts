@@ -8,11 +8,14 @@ const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "wechat-client-"));
 
 let clientMod: typeof import("../src/wechat/client.js");
 
-function seedAccount(id: string, token: string): void {
+function seedAccount(id: string, token: string, userId?: string): void {
   const root = path.join(stateDir, "openclaw-weixin");
   fs.mkdirSync(path.join(root, "accounts"), { recursive: true });
   fs.writeFileSync(path.join(root, "accounts.json"), JSON.stringify([id]));
-  fs.writeFileSync(path.join(root, "accounts", `${id}.json`), JSON.stringify({ token, baseUrl: "https://ilinkai.weixin.qq.com" }));
+  fs.writeFileSync(
+    path.join(root, "accounts", `${id}.json`),
+    JSON.stringify({ token, baseUrl: "https://ilinkai.weixin.qq.com", ...(userId ? { userId } : {}) }),
+  );
 }
 
 beforeAll(async () => {
@@ -77,6 +80,34 @@ describe("WechatClient", () => {
     expect(msg.to_user_id).toBe("wxid_1");
     const items = msg.item_list as Array<Record<string, unknown>>;
     expect(items[0]?.text_item).toEqual({ text: "hi" });
+  });
+
+  it("sends to account userId when to omitted", async () => {
+    seedAccount("bot-1-im.bot", "tok123", "ou_scan_user@im.wechat");
+    const pool = agent.get("https://ilinkai.weixin.qq.com");
+    let captured: Record<string, unknown> = {};
+    pool.intercept({
+      path: "/ilink/bot/sendmessage",
+      method: "POST",
+    }).reply((opts) => {
+      captured = JSON.parse(opts.body as string) as Record<string, unknown>;
+      return { statusCode: 200, data: '{"ret":0}' };
+    });
+
+    const client = new clientMod.WechatClient({ onStaleToken: vi.fn() });
+    await expect(client.send("hi")).resolves.toBeUndefined();
+
+    const msg = captured.msg as Record<string, unknown>;
+    expect(msg.to_user_id).toBe("ou_scan_user@im.wechat");
+  });
+
+  it("throws send_failed when to omitted and account has no userId", async () => {
+    seedAccount("bot-1-im.bot", "tok123");
+    const client = new clientMod.WechatClient({ onStaleToken: vi.fn() });
+    await expect(client.send("hi")).rejects.toMatchObject({
+      name: "WechatError",
+      kind: "send_failed",
+    });
   });
 
   it("triggers onStaleToken and throws stale_token on ret=-14", async () => {

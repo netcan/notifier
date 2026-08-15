@@ -102,14 +102,17 @@ describe("POST /api/v1/messages — channel routing", () => {
     );
   });
 
-  it("channel=wechat without to returns 400", async () => {
+  it("channel=wechat without to sends without recipient override", async () => {
     const channels = bothChannels();
     const app = createApp(channels);
     const res = await request(app)
       .post("/api/v1/messages")
       .send({ type: "text", text: "hi", channel: "wechat" });
-    expect(res.status).toBe(400);
-    expect(res.body.detail).toContain("to");
+    expect(res.status).toBe(200);
+    expect(channels.wechat!.send).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "text" }),
+      { to: undefined },
+    );
   });
 
   it("channel=wechat when not configured returns 400", async () => {

@@ -40,7 +40,7 @@ export function buildChannels(config: Config): BuiltChannels {
         if (!client.hasToken()) {
           throw new WechatError("not_logged_in", "wechat_not_logged_in");
         }
-        await client.send(toWechatText(body), opts.to ?? "");
+        await client.send(toWechatText(body), opts.to);
       },
       isAvailable: () => login.getStatus() === "logged_in",
     };

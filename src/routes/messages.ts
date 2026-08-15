@@ -23,10 +23,6 @@ export function createMessagesRouter(channels: Channels): Router {
       res.status(400).json({ error: "validation_error", detail: `channel not configured: ${body.channel}` });
       return;
     }
-    if (targets.some((c) => c.id === "wechat") && !body.to) {
-      res.status(400).json({ error: "validation_error", detail: "to: required when channel includes wechat" });
-      return;
-    }
 
     const results: Record<string, string> = {};
     let firstError: { id: string; message: string } | undefined;
