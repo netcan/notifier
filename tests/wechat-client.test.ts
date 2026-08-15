@@ -47,7 +47,7 @@ describe("WechatClient", () => {
 
   it("throws not_logged_in when no account", async () => {
     const client = new clientMod.WechatClient({ onStaleToken: vi.fn() });
-    await expect(client.send("hi", "wxid_1")).rejects.toMatchObject({
+    await expect(client.send("hi")).rejects.toMatchObject({
       name: "WechatError",
       kind: "not_logged_in",
     });
@@ -60,29 +60,6 @@ describe("WechatClient", () => {
   });
 
   it("sends text and resolves on ret=0", async () => {
-    seedAccount("bot-1-im.bot", "tok123");
-    const pool = agent.get("https://ilinkai.weixin.qq.com");
-    let captured: Record<string, unknown> = {};
-    pool.intercept({
-      path: "/ilink/bot/sendmessage",
-      method: "POST",
-    }).reply((opts) => {
-      captured = JSON.parse(opts.body as string) as Record<string, unknown>;
-      return { statusCode: 200, data: '{"ret":0}' };
-    });
-
-    const onStaleToken = vi.fn();
-    const client = new clientMod.WechatClient({ onStaleToken });
-    await expect(client.send("hi", "wxid_1")).resolves.toBeUndefined();
-    expect(onStaleToken).not.toHaveBeenCalled();
-
-    const msg = captured.msg as Record<string, unknown>;
-    expect(msg.to_user_id).toBe("wxid_1");
-    const items = msg.item_list as Array<Record<string, unknown>>;
-    expect(items[0]?.text_item).toEqual({ text: "hi" });
-  });
-
-  it("sends to account userId when to omitted", async () => {
     seedAccount("bot-1-im.bot", "tok123", "ou_scan_user@im.wechat");
     const pool = agent.get("https://ilinkai.weixin.qq.com");
     let captured: Record<string, unknown> = {};
@@ -94,14 +71,18 @@ describe("WechatClient", () => {
       return { statusCode: 200, data: '{"ret":0}' };
     });
 
-    const client = new clientMod.WechatClient({ onStaleToken: vi.fn() });
+    const onStaleToken = vi.fn();
+    const client = new clientMod.WechatClient({ onStaleToken });
     await expect(client.send("hi")).resolves.toBeUndefined();
+    expect(onStaleToken).not.toHaveBeenCalled();
 
     const msg = captured.msg as Record<string, unknown>;
     expect(msg.to_user_id).toBe("ou_scan_user@im.wechat");
+    const items = msg.item_list as Array<Record<string, unknown>>;
+    expect(items[0]?.text_item).toEqual({ text: "hi" });
   });
 
-  it("throws send_failed when to omitted and account has no userId", async () => {
+  it("throws send_failed when account has no userId", async () => {
     seedAccount("bot-1-im.bot", "tok123");
     const client = new clientMod.WechatClient({ onStaleToken: vi.fn() });
     await expect(client.send("hi")).rejects.toMatchObject({
@@ -111,7 +92,7 @@ describe("WechatClient", () => {
   });
 
   it("triggers onStaleToken and throws stale_token on ret=-14", async () => {
-    seedAccount("bot-1-im.bot", "tok123");
+    seedAccount("bot-1-im.bot", "tok123", "ou_scan_user@im.wechat");
     const pool = agent.get("https://ilinkai.weixin.qq.com");
     pool.intercept({
       path: "/ilink/bot/sendmessage",
@@ -120,7 +101,7 @@ describe("WechatClient", () => {
 
     const onStaleToken = vi.fn();
     const client = new clientMod.WechatClient({ onStaleToken });
-    await expect(client.send("hi", "wxid_1")).rejects.toMatchObject({
+    await expect(client.send("hi")).rejects.toMatchObject({
       name: "WechatError",
       kind: "stale_token",
     });
@@ -128,7 +109,7 @@ describe("WechatClient", () => {
   });
 
   it("throws send_failed on other iLink errors without stale trigger", async () => {
-    seedAccount("bot-1-im.bot", "tok123");
+    seedAccount("bot-1-im.bot", "tok123", "ou_scan_user@im.wechat");
     const pool = agent.get("https://ilinkai.weixin.qq.com");
     pool.intercept({
       path: "/ilink/bot/sendmessage",
@@ -137,7 +118,7 @@ describe("WechatClient", () => {
 
     const onStaleToken = vi.fn();
     const client = new clientMod.WechatClient({ onStaleToken });
-    await expect(client.send("hi", "wxid_1")).rejects.toMatchObject({
+    await expect(client.send("hi")).rejects.toMatchObject({
       name: "WechatError",
       kind: "send_failed",
     });
@@ -145,8 +126,8 @@ describe("WechatClient", () => {
   });
 
   it("throws send_failed on network failure", async () => {
-    seedAccount("bot-1-im.bot", "tok123");
+    seedAccount("bot-1-im.bot", "tok123", "ou_scan_user@im.wechat");
     const client = new clientMod.WechatClient({ onStaleToken: vi.fn(), timeoutMs: 50 });
-    await expect(client.send("hi", "wxid_1")).rejects.toMatchObject({ name: "WechatError", kind: "send_failed" });
+    await expect(client.send("hi")).rejects.toMatchObject({ name: "WechatError", kind: "send_failed" });
   });
 });

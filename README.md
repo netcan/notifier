@@ -39,7 +39,8 @@ curl -X POST http://localhost:3000/api/v1/messages \
 | 字段 | 类型 | 默认 | 说明 |
 |------|------|------|------|
 | `channel` | `"all" \| "feishu" \| "wechat"` | `"all"` | 目标渠道，默认广播 |
-| `to` | string | - | 微信接收者 wxid；缺省时发给扫码登录者本人 |
+
+微信渠道消息固定发给扫码登录者本人（token 登录时绑定的 `ilink_user_id`）。
 
 支持类型：text、markdown、post、image、card。微信渠道内 post/card 自动转为文本，image 不支持（返回渠道错误）；飞书行为不变。
 

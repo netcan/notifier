@@ -36,11 +36,11 @@ export function buildChannels(config: Config): BuiltChannels {
     });
     const wechatChannel: Channel = {
       id: "wechat",
-      send: async (body, opts) => {
+      send: async (body) => {
         if (!client.hasToken()) {
           throw new WechatError("not_logged_in", "wechat_not_logged_in");
         }
-        await client.send(toWechatText(body), opts.to);
+        await client.send(toWechatText(body));
       },
       isAvailable: () => login.getStatus() === "logged_in",
     };

@@ -47,7 +47,7 @@ describe("buildChannels", () => {
     fs.writeFileSync(path.join(root, "accounts.json"), JSON.stringify(["bot-1-im.bot"]));
     fs.writeFileSync(
       path.join(root, "accounts", "bot-1-im.bot.json"),
-      JSON.stringify({ token: "tok123", baseUrl: "https://ilinkai.weixin.qq.com" }),
+      JSON.stringify({ token: "tok123", baseUrl: "https://ilinkai.weixin.qq.com", userId: "ou_scan_user@im.wechat" }),
     );
 
     const agent = new MockAgent();
@@ -63,10 +63,10 @@ describe("buildChannels", () => {
     });
 
     const { channels } = registry.buildChannels(makeConfig({ wechat: { autoLogin: true } }));
-    await channels.wechat!.send({ type: "text", text: "hello" }, { to: "wxid_1" });
+    await channels.wechat!.send({ type: "text", text: "hello" });
 
     const msg = captured.msg as Record<string, unknown>;
-    expect(msg.to_user_id).toBe("wxid_1");
+    expect(msg.to_user_id).toBe("ou_scan_user@im.wechat");
     const items = msg.item_list as Array<Record<string, unknown>>;
     expect(items[0]?.text_item).toEqual({ text: "hello" });
     agent.close();

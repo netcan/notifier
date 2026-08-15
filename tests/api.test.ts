@@ -81,7 +81,7 @@ describe("POST /api/v1/messages — channel routing", () => {
   it("channel=all sends to every configured channel", async () => {
     const channels = bothChannels();
     const app = createApp(channels);
-    const res = await request(app).post("/api/v1/messages").send({ type: "text", text: "hi", to: "wxid_1" });
+    const res = await request(app).post("/api/v1/messages").send({ type: "text", text: "hi"});
     expect(res.status).toBe(200);
     expect(channels.feishu!.send).toHaveBeenCalledTimes(1);
     expect(channels.wechat!.send).toHaveBeenCalledTimes(1);
@@ -93,25 +93,11 @@ describe("POST /api/v1/messages — channel routing", () => {
     const app = createApp(channels);
     const res = await request(app)
       .post("/api/v1/messages")
-      .send({ type: "text", text: "hi", channel: "wechat", to: "wxid_1" });
+      .send({ type: "text", text: "hi", channel: "wechat" });
     expect(res.status).toBe(200);
     expect(channels.feishu!.send).not.toHaveBeenCalled();
     expect(channels.wechat!.send).toHaveBeenCalledWith(
       expect.objectContaining({ type: "text" }),
-      { to: "wxid_1" },
-    );
-  });
-
-  it("channel=wechat without to sends without recipient override", async () => {
-    const channels = bothChannels();
-    const app = createApp(channels);
-    const res = await request(app)
-      .post("/api/v1/messages")
-      .send({ type: "text", text: "hi", channel: "wechat" });
-    expect(res.status).toBe(200);
-    expect(channels.wechat!.send).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "text" }),
-      { to: undefined },
     );
   });
 
@@ -134,7 +120,7 @@ describe("POST /api/v1/messages — channel routing", () => {
       const app = createApp(channels);
       const res = await request(app)
         .post("/api/v1/messages")
-        .send({ type: "text", text: "hi", to: "wxid_1" });
+        .send({ type: "text", text: "hi"});
       expect(res.status).toBe(502);
       expect(res.body.error).toBe("wechat_error");
       expect(res.body.results).toEqual({ feishu: "ok", wechat: "failed: wechat_not_logged_in" });
@@ -165,7 +151,7 @@ describe("POST /api/v1/messages — channel routing", () => {
     const app = createApp(channels);
     const res = await request(app)
       .post("/api/v1/messages")
-      .send({ type: "text", text: "hi", to: "wxid_1" });
+      .send({ type: "text", text: "hi"});
     expect(res.status).toBe(502);
     expect(res.body.results.wechat).toBe("failed: wechat_not_logged_in");
     expect(channels.wechat!.send).not.toHaveBeenCalled();

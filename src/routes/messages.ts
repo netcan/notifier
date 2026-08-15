@@ -32,7 +32,7 @@ export function createMessagesRouter(channels: Channels): Router {
         if (!target.isAvailable()) {
           throw new Error("wechat_not_logged_in");
         }
-        await target.send(body, { to: body.to });
+        await target.send(body);
         results[target.id] = "ok";
       } catch (error) {
         const message = error instanceof Error ? error.message : "unknown error";

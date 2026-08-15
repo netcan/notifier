@@ -40,7 +40,7 @@ export class WechatClient {
     return ids.some((id) => Boolean(loadWeixinAccount(id)?.token?.trim()));
   }
 
-  async send(text: string, to?: string): Promise<void> {
+  async send(text: string): Promise<void> {
     const ids = listIndexedWeixinAccountIds();
     const id = ids[ids.length - 1];
     if (!id) {
@@ -50,9 +50,9 @@ export class WechatClient {
     if (!account?.token?.trim()) {
       throw new WechatError("not_logged_in", "wechat_not_logged_in: no token for account");
     }
-    const recipient = to?.trim() || account.userId?.trim();
+    const recipient = account.userId?.trim();
     if (!recipient) {
-      throw new WechatError("send_failed", "wechat_missing_recipient: to required when account has no userId");
+      throw new WechatError("send_failed", "wechat_missing_recipient: account has no userId, re-login to bind the scanner");
     }
     try {
       await sendMessageWeixin({
