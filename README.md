@@ -1,22 +1,28 @@
 # notifier
 
-飞书消息推送服务。通过飞书自定义机器人 webhook 发送消息，对外提供统一的 HTTP 接口。
+统一消息推送服务。通过飞书自定义机器人 webhook 与微信私信（iLink 协议，QR 扫码登录）发送消息，对外提供统一的 HTTP 接口，默认广播到所有已配置渠道。
 
 ## 快速开始
 
 ```bash
-cp .env.example .env   # 填入 FEISHU_WEBHOOK_URL
+cp .env.example .env
 npm install
 npm run dev
 ```
+
+微信渠道首次启动会在终端打印二维码，用手机微信扫码即完成登录（token 保存在 `WECHAT_STATE_DIR`，不进入 git）。token 失效后服务会自动重新出码，不影响飞书渠道。
 
 ## 环境变量
 
 | 变量 | 必填 | 默认 | 说明 |
 |------|------|------|------|
-| FEISHU_WEBHOOK_URL | 是 | - | 飞书自定义机器人 webhook 地址 |
+| FEISHU_WEBHOOK_URL | 否* | - | 飞书自定义机器人 webhook 地址 |
 | FEISHU_WEBHOOK_SECRET | 否 | - | 加签密钥，配置后自动签名 |
+| WECHAT_STATE_DIR | 否* | ./data/wechat | 微信令牌/账户数据目录（配置即启用微信渠道） |
+| WECHAT_AUTO_LOGIN | 否 | true | 启动时若未登录自动打印二维码 |
 | PORT | 否 | 3000 | 监听端口 |
+
+\* 至少配置一个渠道。
 
 ## API
 
@@ -28,7 +34,24 @@ curl -X POST http://localhost:3000/api/v1/messages \
   -d '{"type":"text","text":"hello"}'
 ```
 
-支持类型：text、markdown、post、image、card（详见 `docs/superpowers/specs/2026-08-14-notifier-design.md`）。
+请求体可选字段：
+
+| 字段 | 类型 | 默认 | 说明 |
+|------|------|------|------|
+| `channel` | `"all" \| "feishu" \| "wechat"` | `"all"` | 目标渠道，默认广播 |
+| `to` | string | - | 微信接收者 wxid，目标含 wechat 时必填 |
+
+支持类型：text、markdown、post、image、card。微信渠道内 post/card 自动转为文本，image 不支持（返回渠道错误）；飞书行为不变。
+
+响应示例（广播成功）：
+
+```json
+{ "success": true, "results": { "feishu": "ok", "wechat": "ok" } }
+```
+
+任一渠道失败时返回 502，`results` 标注各渠道结果，成功渠道仍已发送。
+
+微信实现基于腾讯 `@tencent-weixin/openclaw-weixin`（MIT）出站代码 vendoring，不依赖 OpenClaw，见 `src/wechat/vendor/README.md`。
 
 ## 开发
 
