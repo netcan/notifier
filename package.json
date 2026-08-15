@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "ilink_appid": "bot",
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
@@ -16,6 +17,7 @@
     "express": "^5.1.0",
     "pino": "^9.5.0",
     "pino-http": "^10.3.0",
+    "qrcode-terminal": "0.12.0",
     "undici": "^6.21.0",
     "zod": "^3.24.1"
   },
@@ -29,6 +31,6 @@
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.18.0",
-    "vitest": "^2.1.8"
+    "vitest": "^3.2.7"
   }
 }
