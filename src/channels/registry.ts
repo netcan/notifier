@@ -12,10 +12,21 @@ export interface BuiltChannels {
   wechatLogin?: WechatLoginManager;
 }
 
+export function buildWechatContextExpiredMarkdown(): string {
+  return [
+    "# ⚠️ 微信主动推送会话已过期",
+    "",
+    "> 微信登录仍然有效，无需重新扫码；本次微信消息未送达。",
+    "",
+    "请在微信中打开 **ClawBot**，发送任意一条消息以恢复主动推送，然后重新执行本次任务。",
+  ].join("\n");
+}
+
 export function buildChannels(config: Config): BuiltChannels {
   const channels: Channels = {};
   let wechatLogin: WechatLoginManager | undefined;
   let feishuClient: FeishuClient | undefined;
+  let wechatContextExpiredNotified = false;
 
   if (config.feishu) {
     feishuClient = new FeishuClient({
@@ -42,13 +53,42 @@ export function buildChannels(config: Config): BuiltChannels {
         login.triggerRelogin();
       },
     });
+    const notifyContextExpired = async (): Promise<void> => {
+      if (wechatContextExpiredNotified) return;
+      wechatContextExpiredNotified = true;
+      if (!feishuClient) {
+        console.warn("wechat context expired; send any message to ClawBot to restore proactive delivery");
+        return;
+      }
+      try {
+        await feishuClient.send(
+          toFeishuPayload({
+            channel: "feishu",
+            type: "markdown",
+            markdown: buildWechatContextExpiredMarkdown(),
+          }),
+        );
+        console.log("wechat context-expired notice sent to Feishu");
+      } catch (error) {
+        wechatContextExpiredNotified = false;
+        console.error("wechat context-expired notification failed:", error);
+      }
+    };
     const wechatChannel: Channel = {
       id: "wechat",
       send: async (body) => {
         if (!client.hasToken()) {
           throw new WechatError("not_logged_in", "wechat_not_logged_in");
         }
-        await client.send(toWechatText(body));
+        try {
+          await client.send(toWechatText(body));
+          wechatContextExpiredNotified = false;
+        } catch (error) {
+          if (error instanceof WechatError && error.kind === "context_expired") {
+            await notifyContextExpired();
+          }
+          throw error;
+        }
       },
       isAvailable: () => login.getStatus() === "logged_in",
     };

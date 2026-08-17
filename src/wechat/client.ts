@@ -5,7 +5,7 @@ import {
 } from "./vendor/auth/accounts.js";
 import { sendMessageWeixin } from "./vendor/messaging/send.js";
 
-export type WechatErrorKind = "not_logged_in" | "stale_token" | "send_failed";
+export type WechatErrorKind = "not_logged_in" | "context_expired" | "stale_token" | "send_failed";
 
 export class WechatError extends Error {
   constructor(
@@ -19,7 +19,12 @@ export class WechatError extends Error {
 
 function isStaleSessionError(err: unknown): boolean {
   if (!(err instanceof Error)) return false;
-  return /ret=-14\b/.test(err.message) || (/ret=-2\b/.test(err.message) && /errmsg=prepare failed\b/i.test(err.message));
+  return /ret=-14\b/.test(err.message);
+}
+
+function isContextExpiredError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  return /ret=-2\b/.test(err.message) && /errmsg=(?:prepare failed\b|\(none\)\s*$|\s*$)/i.test(err.message);
 }
 
 export interface WechatClientOptions {
@@ -69,6 +74,9 @@ export class WechatClient {
       if (isStaleSessionError(err)) {
         this.onStaleToken();
         throw new WechatError("stale_token", `wechat_session_expired: ${(err as Error).message}`);
+      }
+      if (isContextExpiredError(err)) {
+        throw new WechatError("context_expired", `wechat_context_expired: ${(err as Error).message}`);
       }
       throw new WechatError("send_failed", err instanceof Error ? err.message : String(err));
     }

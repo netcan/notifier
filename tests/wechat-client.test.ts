@@ -108,7 +108,7 @@ describe("WechatClient", () => {
     expect(onStaleToken).toHaveBeenCalledTimes(1);
   });
 
-  it("triggers relogin when iLink returns ret=-2 prepare failed", async () => {
+  it("reports expired context without relogin when iLink returns ret=-2 prepare failed", async () => {
     seedAccount("bot-1-im.bot", "tok123", "ou_scan_user@im.wechat");
     const pool = agent.get("https://ilinkai.weixin.qq.com");
     pool.intercept({
@@ -120,9 +120,23 @@ describe("WechatClient", () => {
     const client = new clientMod.WechatClient({ onStaleToken });
     await expect(client.send("hi")).rejects.toMatchObject({
       name: "WechatError",
-      kind: "stale_token",
+      kind: "context_expired",
     });
-    expect(onStaleToken).toHaveBeenCalledTimes(1);
+    expect(onStaleToken).not.toHaveBeenCalled();
+  });
+
+  it("reports expired context when ret=-2 has no error message", async () => {
+    seedAccount("bot-1-im.bot", "tok123", "ou_scan_user@im.wechat");
+    const pool = agent.get("https://ilinkai.weixin.qq.com");
+    pool.intercept({
+      path: "/ilink/bot/sendmessage",
+      method: "POST",
+    }).reply(200, { ret: -2 });
+
+    const onStaleToken = vi.fn();
+    const client = new clientMod.WechatClient({ onStaleToken });
+    await expect(client.send("hi")).rejects.toMatchObject({ kind: "context_expired" });
+    expect(onStaleToken).not.toHaveBeenCalled();
   });
 
   it("does not relogin for unrelated ret=-2 errors", async () => {

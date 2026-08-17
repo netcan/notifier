@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { MockAgent, setGlobalDispatcher } from "undici";
 import type { Config } from "../src/config.js";
 
@@ -70,5 +70,50 @@ describe("buildChannels", () => {
     const items = msg.item_list as Array<Record<string, unknown>>;
     expect(items[0]?.text_item).toEqual({ text: "hello" });
     agent.close();
+  });
+
+  it("notifies Feishu once instead of relogin when WeChat context expires", async () => {
+    const root = path.join(stateDir, "openclaw-weixin");
+    fs.mkdirSync(path.join(root, "accounts"), { recursive: true });
+    fs.writeFileSync(path.join(root, "accounts.json"), JSON.stringify(["bot-1-im.bot"]));
+    fs.writeFileSync(
+      path.join(root, "accounts", "bot-1-im.bot.json"),
+      JSON.stringify({ token: "tok123", baseUrl: "https://ilinkai.weixin.qq.com", userId: "ou_scan_user@im.wechat" }),
+    );
+
+    const agent = new MockAgent();
+    agent.disableNetConnect();
+    setGlobalDispatcher(agent);
+    const wechatPool = agent.get("https://ilinkai.weixin.qq.com");
+    for (let index = 0; index < 2; index += 1) {
+      wechatPool.intercept({ path: "/ilink/bot/sendmessage", method: "POST" }).reply(200, {
+        ret: -2,
+        errmsg: "prepare failed",
+      });
+    }
+    let feishuNotice: Record<string, unknown> | undefined;
+    agent
+      .get("https://open.feishu.cn")
+      .intercept({ path: "/hook/x", method: "POST" })
+      .reply((request) => {
+        feishuNotice = JSON.parse(request.body as string) as Record<string, unknown>;
+        return { statusCode: 200, data: JSON.stringify({ StatusCode: 0, StatusMessage: "success" }) };
+      });
+
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const { channels, wechatLogin } = registry.buildChannels(makeConfig({ wechat: { autoLogin: true } }));
+    await expect(channels.wechat!.send({ type: "text", text: "hello" })).rejects.toMatchObject({
+      kind: "context_expired",
+    });
+    await expect(channels.wechat!.send({ type: "text", text: "hello again" })).rejects.toMatchObject({
+      kind: "context_expired",
+    });
+
+    expect(wechatLogin?.getStatus()).not.toBe("logging_in");
+    expect(feishuNotice?.msg_type).toBe("interactive");
+    expect(JSON.stringify(feishuNotice)).toContain("发送任意一条消息");
+    expect(logSpy).toHaveBeenCalledWith("wechat context-expired notice sent to Feishu");
+    logSpy.mockRestore();
+    await agent.close();
   });
 });
