@@ -34,7 +34,7 @@ export function buildChannels(config: Config): BuiltChannels {
       sendFeishuMarkdown: feishuClient
         ? (markdown) => feishuClient!.send(toFeishuPayload({ channel: "feishu", type: "markdown", markdown }))
         : undefined,
-      onSent: () => console.log("wechat re-login QR sent to Feishu"),
+      onSent: () => console.log("wechat re-login link sent to Feishu"),
     });
     const login = new WechatLoginManager({ autoLogin: config.wechat.autoLogin, displayQr });
     const client = new WechatClient({

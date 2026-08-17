@@ -10,7 +10,7 @@ npm install
 npm run dev
 ```
 
-微信渠道首次启动会在终端打印二维码，用手机微信扫码即完成登录（token 保存在 `WECHAT_STATE_DIR`，不进入 git）。当发送接口返回 `ret=-14`，或返回 `ret=-2 / prepare failed` 表示旧会话已不可用时，服务会自动重新登录。若同时配置了飞书，二维码及备用登录链接也会通过飞书发送；飞书发送失败不会中断终端扫码流程。
+微信渠道首次启动会在终端打印二维码，用手机微信扫码即完成登录（token 保存在 `WECHAT_STATE_DIR`，不进入 git）。当发送接口返回 `ret=-14`，或返回 `ret=-2 / prepare failed` 表示旧会话已不可用时，服务会自动重新登录。若同时配置了飞书，飞书会收到微信临时登录链接，不发送容易错位的 ASCII 二维码；飞书发送失败不会中断终端扫码流程。
 
 ## 环境变量
 
@@ -19,7 +19,7 @@ npm run dev
 | FEISHU_WEBHOOK_URL | 否* | - | 飞书自定义机器人 webhook 地址 |
 | FEISHU_WEBHOOK_SECRET | 否 | - | 加签密钥，配置后自动签名 |
 | WECHAT_STATE_DIR | 否* | ./data/wechat | 微信令牌/账户数据目录（配置即启用微信渠道） |
-| WECHAT_AUTO_LOGIN | 否 | true | 启动时若未登录自动出码；配置飞书时会同步发送二维码 |
+| WECHAT_AUTO_LOGIN | 否 | true | 启动时若未登录自动出码；配置飞书时会同步发送登录链接 |
 | PORT | 否 | 3000 | 监听端口 |
 
 \* 至少配置一个渠道。
