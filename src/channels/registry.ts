@@ -4,6 +4,7 @@ import { toFeishuPayload } from "../feishu/convert.js";
 import { WechatClient, WechatError } from "../wechat/client.js";
 import { toWechatText } from "../wechat/convert.js";
 import { WechatLoginManager } from "../wechat/login.js";
+import { createWechatQrDisplay } from "../wechat/qr-notifier.js";
 import type { Channel, Channels } from "./types.js";
 
 export interface BuiltChannels {
@@ -14,21 +15,28 @@ export interface BuiltChannels {
 export function buildChannels(config: Config): BuiltChannels {
   const channels: Channels = {};
   let wechatLogin: WechatLoginManager | undefined;
+  let feishuClient: FeishuClient | undefined;
 
   if (config.feishu) {
-    const client = new FeishuClient({
+    feishuClient = new FeishuClient({
       webhookUrl: config.feishu.webhookUrl,
       secret: config.feishu.secret,
     });
     channels.feishu = {
       id: "feishu",
-      send: (body) => client.send(toFeishuPayload(body)),
+      send: (body) => feishuClient!.send(toFeishuPayload(body)),
       isAvailable: () => true,
     };
   }
 
   if (config.wechat) {
-    const login = new WechatLoginManager({ autoLogin: config.wechat.autoLogin });
+    const displayQr = createWechatQrDisplay({
+      sendFeishuMarkdown: feishuClient
+        ? (markdown) => feishuClient!.send(toFeishuPayload({ channel: "feishu", type: "markdown", markdown }))
+        : undefined,
+      onSent: () => console.log("wechat re-login QR sent to Feishu"),
+    });
+    const login = new WechatLoginManager({ autoLogin: config.wechat.autoLogin, displayQr });
     const client = new WechatClient({
       onStaleToken: () => {
         login.triggerRelogin();

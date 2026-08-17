@@ -21,7 +21,7 @@ describe("WechatLoginManager", () => {
   let agent: MockAgent;
   let qrFetchCount: number;
 
-  function mockQrFlow(opts: { waitFirst?: boolean; confirmed?: boolean } = {}) {
+  function mockQrFlow(opts: { waitFirst?: boolean; expiredFirst?: boolean; confirmed?: boolean } = {}) {
     const pool = agent.get("https://ilinkai.weixin.qq.com");
     qrFetchCount = 0;
     pool.intercept({
@@ -31,16 +31,23 @@ describe("WechatLoginManager", () => {
       qrFetchCount += 1;
       return {
         statusCode: 200,
-        data: JSON.stringify({ qrcode: "q1", qrcode_img_content: "https://qr.example.com/x" }),
+        data: JSON.stringify({
+          qrcode: `q${qrFetchCount}`,
+          qrcode_img_content:
+            qrFetchCount === 1 ? "https://qr.example.com/x" : "https://qr.example.com/x-refreshed",
+        }),
       };
-    });
+    }).persist();
     if (opts.confirmed === false) {
       pool.intercept({
         path: /\/ilink\/bot\/get_qrcode_status/,
         method: "GET",
       }).reply(200, { status: "wait" });
-    } else if (opts.waitFirst) {
-      const replies = [{ status: "wait" }, { status: "confirmed", bot_token: "bt1", ilink_bot_id: "bot-1@im.bot", baseurl: "https://ilinkai.weixin.qq.com", ilink_user_id: "u1" }];
+    } else if (opts.waitFirst || opts.expiredFirst) {
+      const replies = [
+        { status: opts.expiredFirst ? "expired" : "wait" },
+        { status: "confirmed", bot_token: "bt1", ilink_bot_id: "bot-1@im.bot", baseurl: "https://ilinkai.weixin.qq.com", ilink_user_id: "u1" },
+      ];
       let i = 0;
       pool.intercept({
         path: /\/ilink\/bot\/get_qrcode_status/,
@@ -117,6 +124,16 @@ describe("WechatLoginManager", () => {
     mockQrFlow({ waitFirst: true });
     const manager = new loginMod.WechatLoginManager({ autoLogin: true, timeoutMs: 60_000 });
     await expect(manager.ensureLoggedIn()).resolves.toBe(true);
+  });
+
+  it("forwards refreshed QR codes through the configured display callback", async () => {
+    mockQrFlow({ expiredFirst: true });
+    const displayQr = vi.fn();
+    const manager = new loginMod.WechatLoginManager({ autoLogin: true, timeoutMs: 60_000, displayQr });
+
+    await expect(manager.ensureLoggedIn()).resolves.toBe(true);
+    expect(displayQr).toHaveBeenNthCalledWith(1, "https://qr.example.com/x");
+    expect(displayQr).toHaveBeenNthCalledWith(2, "https://qr.example.com/x-refreshed");
   });
 
   it("times out while waiting for scan", async () => {

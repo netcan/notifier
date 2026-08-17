@@ -77,6 +77,7 @@ export class WechatLoginManager {
           timeoutMs: this.timeoutMs,
           verbose: false,
           botType: DEFAULT_ILINK_BOT_TYPE,
+          displayQr: this.displayQr,
         });
         if (wait.connected && wait.botToken && wait.accountId) {
           const id = normalizeAccountId(wait.accountId);

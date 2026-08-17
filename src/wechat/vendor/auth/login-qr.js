@@ -153,7 +153,7 @@ const MAX_QR_REFRESH_COUNT = 3;
  * 刷新二维码并展示给用户，返回是否成功。
  * 成功时更新 activeLogin 的 qrcode/qrcodeUrl/startedAt，并重置 scannedPrinted。
  */
-async function refreshQRCode(activeLogin, botType, qrRefreshCount, onScannedReset) {
+async function refreshQRCode(activeLogin, botType, qrRefreshCount, onScannedReset, displayQr) {
     process.stdout.write(`\n⏳ 正在刷新二维码...(${qrRefreshCount}/${MAX_QR_REFRESH_COUNT})\n`);
     logger.info(`waitForWeixinLogin: refreshing QR code (${qrRefreshCount}/${MAX_QR_REFRESH_COUNT})`);
     try {
@@ -164,7 +164,7 @@ async function refreshQRCode(activeLogin, botType, qrRefreshCount, onScannedRese
         onScannedReset();
         logger.info(`waitForWeixinLogin: new QR code obtained qrcode=${redactToken(qrResponse.qrcode)}`);
         process.stdout.write(`🔄 二维码已更新，请重新扫描。\n\n`);
-        await displayQRCode(qrResponse.qrcode_img_content);
+        await displayQr(qrResponse.qrcode_img_content);
         return { success: true };
     }
     catch (refreshErr) {
@@ -173,6 +173,7 @@ async function refreshQRCode(activeLogin, botType, qrRefreshCount, onScannedRese
     }
 }
 export async function waitForWeixinLogin(opts) {
+    const displayQr = opts.displayQr ?? displayQRCode;
     let activeLogin = activeLogins.get(opts.sessionKey);
     if (!activeLogin) {
         logger.warn(`waitForWeixinLogin: no active login sessionKey=${opts.sessionKey}`);
@@ -240,7 +241,7 @@ export async function waitForWeixinLogin(opts) {
                         };
                     }
                     process.stdout.write(`\n⏳ 二维码已过期，正在刷新...\n`);
-                    const expiredRefreshResult = await refreshQRCode(activeLogin, opts.botType || DEFAULT_ILINK_BOT_TYPE, qrRefreshCount, () => { scannedPrinted = false; });
+                    const expiredRefreshResult = await refreshQRCode(activeLogin, opts.botType || DEFAULT_ILINK_BOT_TYPE, qrRefreshCount, () => { scannedPrinted = false; }, displayQr);
                     if (!expiredRefreshResult.success) {
                         activeLogins.delete(opts.sessionKey);
                         return { connected: false, message: expiredRefreshResult.message };
@@ -261,7 +262,7 @@ export async function waitForWeixinLogin(opts) {
                             message: "多次输入错误，连接流程已停止。请稍后再试。",
                         };
                     }
-                    const blockedRefreshResult = await refreshQRCode(activeLogin, opts.botType || DEFAULT_ILINK_BOT_TYPE, qrRefreshCount, () => { scannedPrinted = false; });
+                    const blockedRefreshResult = await refreshQRCode(activeLogin, opts.botType || DEFAULT_ILINK_BOT_TYPE, qrRefreshCount, () => { scannedPrinted = false; }, displayQr);
                     if (!blockedRefreshResult.success) {
                         activeLogins.delete(opts.sessionKey);
                         return { connected: false, message: blockedRefreshResult.message };

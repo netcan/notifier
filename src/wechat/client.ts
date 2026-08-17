@@ -17,8 +17,9 @@ export class WechatError extends Error {
   }
 }
 
-function isStaleTokenError(err: unknown): boolean {
-  return err instanceof Error && /ret=-14/.test(err.message);
+function isStaleSessionError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  return /ret=-14\b/.test(err.message) || (/ret=-2\b/.test(err.message) && /errmsg=prepare failed\b/i.test(err.message));
 }
 
 export interface WechatClientOptions {
@@ -65,9 +66,9 @@ export class WechatClient {
         },
       });
     } catch (err) {
-      if (isStaleTokenError(err)) {
+      if (isStaleSessionError(err)) {
         this.onStaleToken();
-        throw new WechatError("stale_token", `wechat_token_expired: ${(err as Error).message}`);
+        throw new WechatError("stale_token", `wechat_session_expired: ${(err as Error).message}`);
       }
       throw new WechatError("send_failed", err instanceof Error ? err.message : String(err));
     }

@@ -108,6 +108,37 @@ describe("WechatClient", () => {
     expect(onStaleToken).toHaveBeenCalledTimes(1);
   });
 
+  it("triggers relogin when iLink returns ret=-2 prepare failed", async () => {
+    seedAccount("bot-1-im.bot", "tok123", "ou_scan_user@im.wechat");
+    const pool = agent.get("https://ilinkai.weixin.qq.com");
+    pool.intercept({
+      path: "/ilink/bot/sendmessage",
+      method: "POST",
+    }).reply(200, { ret: -2, errmsg: "prepare failed" });
+
+    const onStaleToken = vi.fn();
+    const client = new clientMod.WechatClient({ onStaleToken });
+    await expect(client.send("hi")).rejects.toMatchObject({
+      name: "WechatError",
+      kind: "stale_token",
+    });
+    expect(onStaleToken).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not relogin for unrelated ret=-2 errors", async () => {
+    seedAccount("bot-1-im.bot", "tok123", "ou_scan_user@im.wechat");
+    const pool = agent.get("https://ilinkai.weixin.qq.com");
+    pool.intercept({
+      path: "/ilink/bot/sendmessage",
+      method: "POST",
+    }).reply(200, { ret: -2, errmsg: "invalid payload" });
+
+    const onStaleToken = vi.fn();
+    const client = new clientMod.WechatClient({ onStaleToken });
+    await expect(client.send("hi")).rejects.toMatchObject({ kind: "send_failed" });
+    expect(onStaleToken).not.toHaveBeenCalled();
+  });
+
   it("throws send_failed on other iLink errors without stale trigger", async () => {
     seedAccount("bot-1-im.bot", "tok123", "ou_scan_user@im.wechat");
     const pool = agent.get("https://ilinkai.weixin.qq.com");
