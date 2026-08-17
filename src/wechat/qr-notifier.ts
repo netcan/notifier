@@ -2,19 +2,40 @@ import { displayQRCode } from "./vendor/auth/login-qr.js";
 
 export interface WechatQrDisplayOptions {
   displayTerminal?: (url: string) => void | Promise<void>;
-  sendFeishuMarkdown?: (markdown: string) => Promise<void>;
+  sendFeishuCard?: (card: Record<string, unknown>) => Promise<void>;
   onError?: (error: unknown) => void;
   onSent?: () => void;
 }
 
-export function buildWechatLoginMarkdown(url: string): string {
-  return [
-    "# 🔐 微信通知通道需要重新登录",
-    "",
-    "> 原微信会话已失效，请及时打开下面的临时链接重新登录。",
-    "",
-    `[打开微信重新登录](${url})`,
-  ].join("\n");
+export function buildWechatLoginCard(url: string): Record<string, unknown> {
+  return {
+    config: { wide_screen_mode: true },
+    header: {
+      template: "red",
+      title: { tag: "plain_text", content: "🔐 微信通知通道需要重新登录" },
+    },
+    elements: [
+      {
+        tag: "div",
+        text: {
+          tag: "lark_md",
+          content: "**原微信登录凭证已失效。**\n请及时使用下面的临时链接重新登录。",
+        },
+      },
+      { tag: "hr" },
+      {
+        tag: "action",
+        actions: [
+          {
+            tag: "button",
+            type: "primary",
+            text: { tag: "plain_text", content: "打开微信重新登录" },
+            url,
+          },
+        ],
+      },
+    ],
+  };
 }
 
 export function createWechatQrDisplay(options: WechatQrDisplayOptions = {}) {
@@ -23,10 +44,10 @@ export function createWechatQrDisplay(options: WechatQrDisplayOptions = {}) {
 
   return async (url: string): Promise<void> => {
     await displayTerminal(url);
-    if (!options.sendFeishuMarkdown) return;
+    if (!options.sendFeishuCard) return;
 
     try {
-      await options.sendFeishuMarkdown(buildWechatLoginMarkdown(url));
+      await options.sendFeishuCard(buildWechatLoginCard(url));
       options.onSent?.();
     } catch (error) {
       onError(error);

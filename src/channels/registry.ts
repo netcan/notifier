@@ -12,14 +12,31 @@ export interface BuiltChannels {
   wechatLogin?: WechatLoginManager;
 }
 
-export function buildWechatContextExpiredMarkdown(): string {
-  return [
-    "# ⚠️ 微信主动推送会话已过期",
-    "",
-    "> 微信登录仍然有效，无需重新扫码；本次微信消息未送达。",
-    "",
-    "请在微信中打开 **ClawBot**，发送任意一条消息以恢复主动推送，然后重新执行本次任务。",
-  ].join("\n");
+export function buildWechatContextExpiredCard(): Record<string, unknown> {
+  return {
+    config: { wide_screen_mode: true },
+    header: {
+      template: "orange",
+      title: { tag: "plain_text", content: "⚠️ 微信主动推送会话已过期" },
+    },
+    elements: [
+      {
+        tag: "div",
+        text: {
+          tag: "lark_md",
+          content: "**微信登录仍然有效，无需重新扫码。**\n本次微信消息未送达。",
+        },
+      },
+      { tag: "hr" },
+      {
+        tag: "div",
+        text: {
+          tag: "lark_md",
+          content: "请在微信中打开 **ClawBot**，发送任意一条消息以恢复主动推送，然后重新执行本次任务。",
+        },
+      },
+    ],
+  };
 }
 
 export function buildChannels(config: Config): BuiltChannels {
@@ -42,8 +59,8 @@ export function buildChannels(config: Config): BuiltChannels {
 
   if (config.wechat) {
     const displayQr = createWechatQrDisplay({
-      sendFeishuMarkdown: feishuClient
-        ? (markdown) => feishuClient!.send(toFeishuPayload({ channel: "feishu", type: "markdown", markdown }))
+      sendFeishuCard: feishuClient
+        ? (card) => feishuClient!.send(toFeishuPayload({ channel: "feishu", type: "card", card }))
         : undefined,
       onSent: () => console.log("wechat re-login link sent to Feishu"),
     });
@@ -64,8 +81,8 @@ export function buildChannels(config: Config): BuiltChannels {
         await feishuClient.send(
           toFeishuPayload({
             channel: "feishu",
-            type: "markdown",
-            markdown: buildWechatContextExpiredMarkdown(),
+            type: "card",
+            card: buildWechatContextExpiredCard(),
           }),
         );
         console.log("wechat context-expired notice sent to Feishu");

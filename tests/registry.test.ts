@@ -111,6 +111,8 @@ describe("buildChannels", () => {
 
     expect(wechatLogin?.getStatus()).not.toBe("logging_in");
     expect(feishuNotice?.msg_type).toBe("interactive");
+    expect(JSON.stringify(feishuNotice)).toContain('"template":"orange"');
+    expect(JSON.stringify(feishuNotice)).toContain('"tag":"hr"');
     expect(JSON.stringify(feishuNotice)).toContain("发送任意一条消息");
     expect(logSpy).toHaveBeenCalledWith("wechat context-expired notice sent to Feishu");
     logSpy.mockRestore();
