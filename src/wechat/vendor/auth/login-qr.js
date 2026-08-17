@@ -36,9 +36,9 @@ function getLocalBotTokenList() {
     }
     return tokens;
 }
-async function fetchQRCode(apiBaseUrl, botType) {
+async function fetchQRCode(apiBaseUrl, botType, includeLocalTokens = true) {
     logger.info(`NewFetching QR code from: ${apiBaseUrl} bot_type=${botType}`);
-    const localTokenList = getLocalBotTokenList();
+    const localTokenList = includeLocalTokens ? getLocalBotTokenList() : [];
     logger.info(`newfetchQRCode: local_token_list count=${localTokenList.length}`);
     const rawText = await apiPostFetch({
         baseUrl: apiBaseUrl,
@@ -123,7 +123,8 @@ export async function startWeixinLoginWithQr(opts) {
     try {
         const botType = opts.botType || DEFAULT_ILINK_BOT_TYPE;
         logger.info(`Starting Weixin login with bot_type=${botType}`);
-        const qrResponse = await fetchQRCode(FIXED_BASE_URL, botType);
+        const includeLocalTokens = opts.includeLocalTokens !== false;
+        const qrResponse = await fetchQRCode(FIXED_BASE_URL, botType, includeLocalTokens);
         logger.info(`QR code received, qrcode=${redactToken(qrResponse.qrcode)} imgContentLen=${qrResponse.qrcode_img_content?.length ?? 0}`);
         logger.info(`二维码链接: ${qrResponse.qrcode_img_content}`);
         const login = {
@@ -132,6 +133,7 @@ export async function startWeixinLoginWithQr(opts) {
             qrcode: qrResponse.qrcode,
             qrcodeUrl: qrResponse.qrcode_img_content,
             startedAt: Date.now(),
+            includeLocalTokens,
         };
         activeLogins.set(sessionKey, login);
         return {
@@ -157,7 +159,7 @@ async function refreshQRCode(activeLogin, botType, qrRefreshCount, onScannedRese
     process.stdout.write(`\n⏳ 正在刷新二维码...(${qrRefreshCount}/${MAX_QR_REFRESH_COUNT})\n`);
     logger.info(`waitForWeixinLogin: refreshing QR code (${qrRefreshCount}/${MAX_QR_REFRESH_COUNT})`);
     try {
-        const qrResponse = await fetchQRCode(FIXED_BASE_URL, botType);
+        const qrResponse = await fetchQRCode(FIXED_BASE_URL, botType, activeLogin.includeLocalTokens !== false);
         activeLogin.qrcode = qrResponse.qrcode;
         activeLogin.qrcodeUrl = qrResponse.qrcode_img_content;
         activeLogin.startedAt = Date.now();

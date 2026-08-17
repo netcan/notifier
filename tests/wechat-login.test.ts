@@ -20,15 +20,25 @@ afterAll(() => {
 describe("WechatLoginManager", () => {
   let agent: MockAgent;
   let qrFetchCount: number;
+  let qrRequestBodies: Array<{ local_token_list?: string[] }>;
+
+  function seedAccount(id = "bot-old-im.bot", token = "old-token"): void {
+    const root = path.join(stateDir, "openclaw-weixin");
+    fs.mkdirSync(path.join(root, "accounts"), { recursive: true });
+    fs.writeFileSync(path.join(root, "accounts.json"), JSON.stringify([id]));
+    fs.writeFileSync(path.join(root, "accounts", `${id}.json`), JSON.stringify({ token }));
+  }
 
   function mockQrFlow(opts: { waitFirst?: boolean; expiredFirst?: boolean; confirmed?: boolean } = {}) {
     const pool = agent.get("https://ilinkai.weixin.qq.com");
     qrFetchCount = 0;
+    qrRequestBodies = [];
     pool.intercept({
       path: /\/ilink\/bot\/get_bot_qrcode/,
       method: "POST",
-    }).reply((_opts) => {
+    }).reply((request) => {
       qrFetchCount += 1;
+      qrRequestBodies.push(JSON.parse(request.body as string) as { local_token_list?: string[] });
       return {
         statusCode: 200,
         data: JSON.stringify({
@@ -84,10 +94,7 @@ describe("WechatLoginManager", () => {
   });
 
   it("is logged in when token exists on disk", async () => {
-    const root = path.join(stateDir, "openclaw-weixin");
-    fs.mkdirSync(path.join(root, "accounts"), { recursive: true });
-    fs.writeFileSync(path.join(root, "accounts.json"), JSON.stringify(["bot-1-im.bot"]));
-    fs.writeFileSync(path.join(root, "accounts", "bot-1-im.bot.json"), JSON.stringify({ token: "tok123" }));
+    seedAccount("bot-1-im.bot", "tok123");
 
     const manager = new loginMod.WechatLoginManager({ autoLogin: true });
     await expect(manager.ensureLoggedIn()).resolves.toBe(true);
@@ -95,10 +102,7 @@ describe("WechatLoginManager", () => {
   });
 
   it("token path works regardless of autoLogin", async () => {
-    const root = path.join(stateDir, "openclaw-weixin");
-    fs.mkdirSync(path.join(root, "accounts"), { recursive: true });
-    fs.writeFileSync(path.join(root, "accounts.json"), JSON.stringify(["bot-1-im.bot"]));
-    fs.writeFileSync(path.join(root, "accounts", "bot-1-im.bot.json"), JSON.stringify({ token: "tok123" }));
+    seedAccount("bot-1-im.bot", "tok123");
 
     const manager = new loginMod.WechatLoginManager({ autoLogin: false });
     await expect(manager.ensureLoggedIn()).resolves.toBe(true);
@@ -153,6 +157,22 @@ describe("WechatLoginManager", () => {
       expect(manager.getStatus()).toBe("logged_in");
     });
     expect(qrFetchCount).toBe(1);
+  });
+
+  it("excludes stale local tokens from relogin QR requests and refreshes", async () => {
+    seedAccount();
+    mockQrFlow({ expiredFirst: true });
+    const manager = new loginMod.WechatLoginManager({ autoLogin: true, timeoutMs: 60_000, displayQr: vi.fn() });
+
+    manager.triggerRelogin();
+    await vi.waitFor(
+      () => {
+        expect(manager.getStatus()).toBe("logged_in");
+      },
+      { timeout: 2_500 },
+    );
+    expect(qrRequestBodies).toHaveLength(2);
+    expect(qrRequestBodies.every((body) => body.local_token_list?.length === 0)).toBe(true);
   });
 
   it("recovers from displayQr errors without unhandled rejection", async () => {

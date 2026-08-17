@@ -57,16 +57,20 @@ export class WechatLoginManager {
   }
 
   triggerRelogin(): void {
-    void this.runLogin();
+    void this.runLogin(true);
   }
 
-  private async runLogin(): Promise<boolean> {
+  private async runLogin(forceNewCredentials = false): Promise<boolean> {
     if (this.loginInProgress) return false;
     this.loginInProgress = true;
     this.status = "logging_in";
     try {
       try {
-        const start = await startWeixinLoginWithQr({ botType: DEFAULT_ILINK_BOT_TYPE });
+        const start = await startWeixinLoginWithQr({
+          botType: DEFAULT_ILINK_BOT_TYPE,
+          force: forceNewCredentials,
+          includeLocalTokens: !forceNewCredentials,
+        });
         if (!start.qrcodeUrl) {
           this.status = "not_logged_in";
           return false;
