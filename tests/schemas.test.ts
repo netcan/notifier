@@ -55,6 +55,10 @@ describe("channel field", () => {
     expect(parsed.success).toBe(true);
   });
 
+  it("accepts the WeCom AI Bot channel", () => {
+    expect(sendMessageSchema.safeParse({ type: "text", text: "hello", channel: "wecom-aibot" }).success).toBe(true);
+  });
+
   it("rejects invalid channel", () => {
     const parsed = sendMessageSchema.safeParse({ type: "text", text: "hello", channel: "telegram" });
     expect(parsed.success).toBe(false);

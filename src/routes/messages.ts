@@ -2,8 +2,9 @@ import { Router } from "express";
 import type { Channel, Channels } from "../channels/types.js";
 import { formatZodError, sendMessageSchema } from "../schemas.js";
 
-function resolveTargets(channels: Channels, channel: "all" | "feishu" | "wechat"): Channel[] {
+function resolveTargets(channels: Channels, channel: "all" | "feishu" | "wechat" | "wecom-aibot"): Channel[] {
   if (channel === "all") return Object.values(channels);
+  if (channel === "wecom-aibot") return channels.wecomAibot ? [channels.wecomAibot] : [];
   const target = channels[channel];
   return target ? [target] : [];
 }
@@ -30,7 +31,7 @@ export function createMessagesRouter(channels: Channels): Router {
     for (const target of targets) {
       try {
         if (!target.isAvailable()) {
-          throw new Error("wechat_not_logged_in");
+          throw new Error(target.id === "wechat" ? "wechat_not_logged_in" : `${target.id}_not_available`);
         }
         await target.send(body);
         results[target.id] = "ok";

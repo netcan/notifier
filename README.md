@@ -1,6 +1,6 @@
 # notifier
 
-统一消息推送服务。通过飞书自定义机器人 webhook 与微信私信（iLink 协议，QR 扫码登录）发送消息，对外提供统一的 HTTP 接口，默认广播到所有已配置渠道。
+统一消息推送服务。通过飞书自定义机器人 webhook、微信私信（iLink 协议）和企业微信智能机器人长连接发送消息，对外提供统一的 HTTP 接口，默认广播到所有已配置渠道。
 
 ## 快速开始
 
@@ -20,9 +20,14 @@ npm run dev
 | FEISHU_WEBHOOK_SECRET | 否 | - | 加签密钥，配置后自动签名 |
 | WECHAT_STATE_DIR | 否* | ./data/wechat | 微信令牌/账户数据目录（配置即启用微信渠道） |
 | WECHAT_AUTO_LOGIN | 否 | true | 启动时若未登录自动出码；配置飞书时会同步发送登录链接 |
+| WECOM_AIBOT_BOT_ID | 否** | - | 企业微信智能机器人 API 模式的 Bot ID |
+| WECOM_AIBOT_SECRET | 否** | - | 企业微信智能机器人 API 模式 Secret |
+| WECOM_AIBOT_CHAT_ID | 否 | - | 发送目标：单聊填成员 `userid`，内部群填 `chatid`；未填时连接后会在日志打印候选值 |
 | PORT | 否 | 3000 | 监听端口 |
 
 \* 至少配置一个渠道。
+
+\*\* 企业微信智能机器人需同时配置 Bot ID 与 Secret。服务会向企业微信建立 WSS 长连接并自动重连，无需备案域名、可信 IP 或回调 URL；同一个 Bot ID 只能由一个服务持有长连接。首次有人打开机器人或发送消息后，服务会打印 `WECOM_AIBOT_CHAT_ID` 的候选值，确认接收对象后再写入该项并重启服务。
 
 ## API
 
@@ -38,11 +43,11 @@ curl -X POST http://localhost:3000/api/v1/messages \
 
 | 字段 | 类型 | 默认 | 说明 |
 |------|------|------|------|
-| `channel` | `"all" \| "feishu" \| "wechat"` | `"all"` | 目标渠道，默认广播 |
+| `channel` | `"all" \| "feishu" \| "wechat" \| "wecom-aibot"` | `"all"` | 目标渠道，默认广播 |
 
-微信渠道消息固定发给扫码登录者本人（token 登录时绑定的 `ilink_user_id`）。
+微信渠道消息固定发给扫码登录者本人（token 登录时绑定的 `ilink_user_id`）；企业微信智能机器人渠道固定发给 `WECOM_AIBOT_CHAT_ID`。
 
-支持类型：text、markdown、post、image、card。微信渠道内 post/card 自动转为文本，image 不支持（返回渠道错误）；飞书行为不变。
+支持类型：text、markdown、post、image、card。微信渠道内 post/card 自动转为文本；智能机器人渠道使用 Markdown 发送 text/markdown/post/card；智能机器人渠道的 image 需要先上传取得 `media_id`，当前 API 不支持，因此会返回渠道错误；飞书行为不变。
 
 响应示例（广播成功）：
 

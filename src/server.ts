@@ -5,11 +5,12 @@ import { loadConfig } from "./config.js";
 
 const config = loadConfig(process.env);
 
-const { channels, wechatLogin } = buildChannels(config);
+const { channels, wechatLogin, wecomAibot } = buildChannels(config);
 
 if (wechatLogin) {
   void wechatLogin.ensureLoggedIn();
 }
+wecomAibot?.start();
 
 const app = createApp(channels);
 

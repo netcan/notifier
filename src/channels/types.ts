@@ -1,7 +1,7 @@
 import type { SendMessageBody } from "../schemas.js";
 
 export interface Channel {
-  readonly id: "feishu" | "wechat";
+  readonly id: "feishu" | "wechat" | "wecom-aibot";
   send(body: SendMessageBody): Promise<void>;
   isAvailable(): boolean;
 }
@@ -9,4 +9,5 @@ export interface Channel {
 export interface Channels {
   feishu?: Channel;
   wechat?: Channel;
+  wecomAibot?: Channel;
 }

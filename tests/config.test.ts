@@ -20,6 +20,25 @@ describe("loadConfig", () => {
     expect(cfg.wechat?.autoLogin).toBe(false);
   });
 
+  it("accepts WeCom AI Bot config", () => {
+    const cfg = loadConfig({
+      WECOM_AIBOT_BOT_ID: "bot-id",
+      WECOM_AIBOT_SECRET: "bot-secret",
+      WECOM_AIBOT_CHAT_ID: "alice",
+    });
+    expect(cfg.wecomAibot).toEqual({ botId: "bot-id", secret: "bot-secret", chatId: "alice" });
+  });
+
+  it("rejects partial WeCom AI Bot config", () => {
+    expect(() => loadConfig({ WECOM_AIBOT_BOT_ID: "bot-id" })).toThrow(/WECOM_AIBOT_SECRET/);
+    expect(() => loadConfig({ WECOM_AIBOT_CHAT_ID: "alice" })).toThrow(/WECOM_AIBOT_BOT_ID/);
+  });
+
+  it("allows connecting a WeCom AI Bot before a notification target is known", () => {
+    const cfg = loadConfig({ WECOM_AIBOT_BOT_ID: "bot-id", WECOM_AIBOT_SECRET: "bot-secret" });
+    expect(cfg.wecomAibot).toEqual({ botId: "bot-id", secret: "bot-secret", chatId: undefined });
+  });
+
   it("does not enable wechat from WECHAT_AUTO_LOGIN alone", () => {
     const cfg = loadConfig({ FEISHU_WEBHOOK_URL: "https://open.feishu.cn/hook/x", WECHAT_AUTO_LOGIN: "false" });
     expect(cfg.wechat).toBeUndefined();

@@ -41,6 +41,15 @@ describe("buildChannels", () => {
     expect(channels.feishu?.isAvailable()).toBe(true);
   });
 
+  it("builds a WeCom AI Bot channel without opening a connection", () => {
+    const { channels, wecomAibot } = registry.buildChannels(
+      makeConfig({ wecomAibot: { botId: "bot-id", secret: "bot-secret", chatId: "alice" } }),
+    );
+    expect(channels.wecomAibot?.id).toBe("wecom-aibot");
+    expect(wecomAibot).toBeDefined();
+    expect(channels.wecomAibot?.isAvailable()).toBe(false);
+  });
+
   it("wechat channel sends text through the real client", async () => {
     const root = path.join(stateDir, "openclaw-weixin");
     fs.mkdirSync(path.join(root, "accounts"), { recursive: true });

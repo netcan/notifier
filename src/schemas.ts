@@ -27,7 +27,7 @@ const cardSchema = z.object({
 
 export const sendMessageSchema = z
   .object({
-    channel: z.enum(["all", "feishu", "wechat"]).default("all"),
+    channel: z.enum(["all", "feishu", "wechat", "wecom-aibot"]).default("all"),
   })
   .and(
     z.discriminatedUnion("type", [

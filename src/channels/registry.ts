@@ -5,11 +5,14 @@ import { WechatClient, WechatError } from "../wechat/client.js";
 import { toWechatText } from "../wechat/convert.js";
 import { WechatLoginManager } from "../wechat/login.js";
 import { createWechatQrDisplay } from "../wechat/qr-notifier.js";
+import { WecomAibotClient } from "../wecom-aibot/client.js";
+import { toWecomAibotPayload } from "../wecom-aibot/convert.js";
 import type { Channel, Channels } from "./types.js";
 
 export interface BuiltChannels {
   channels: Channels;
   wechatLogin?: WechatLoginManager;
+  wecomAibot?: WecomAibotClient;
 }
 
 export function buildWechatContextExpiredCard(): Record<string, unknown> {
@@ -113,5 +116,15 @@ export function buildChannels(config: Config): BuiltChannels {
     wechatLogin = login;
   }
 
-  return { channels, wechatLogin };
+  let wecomAibot: WecomAibotClient | undefined;
+  if (config.wecomAibot) {
+    wecomAibot = new WecomAibotClient(config.wecomAibot);
+    channels.wecomAibot = {
+      id: "wecom-aibot",
+      send: (body) => wecomAibot!.send(toWecomAibotPayload(body)),
+      isAvailable: () => wecomAibot!.isAvailable(),
+    };
+  }
+
+  return { channels, wechatLogin, wecomAibot };
 }
