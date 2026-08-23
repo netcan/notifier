@@ -21,7 +21,7 @@ describe("EmailClient", () => {
       },
     );
 
-    await client.send({ subject: "Notifier", text: "hello" });
+    await client.send({ subject: "Notifier", text: "hello", html: "<p>hello</p>" });
 
     expect(transportOptions).toEqual({
       host: "smtp.163.com",
@@ -34,6 +34,7 @@ describe("EmailClient", () => {
       to: "receiver@example.com",
       subject: "Notifier",
       text: "hello",
+      html: "<p>hello</p>",
     });
   });
 });

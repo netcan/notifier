@@ -13,6 +13,7 @@ export interface EmailClientOptions {
 export interface EmailMessage {
   subject: string;
   text: string;
+  html?: string;
 }
 
 export interface EmailTransport {
@@ -51,6 +52,7 @@ export class EmailClient {
       to: this.options.to,
       subject: message.subject,
       text: message.text,
+      html: message.html,
     });
   }
 }

@@ -56,7 +56,7 @@ curl -X POST http://localhost:3000/api/v1/messages \
 
 微信渠道消息固定发给扫码登录者本人（token 登录时绑定的 `ilink_user_id`）；企业微信智能机器人渠道固定发给 `WECOM_AIBOT_CHAT_ID`。
 
-支持类型：text、markdown、post、image、card。微信和邮件渠道内 post/card 自动转为文本；智能机器人渠道使用 Markdown 发送 text/markdown/post/card；邮件和智能机器人渠道的 image 当前不支持，因此会返回渠道错误；飞书行为不变。
+支持类型：text、markdown、post、image、card。邮件渠道会把 Markdown 渲染为富文本 HTML，并同时保留纯文本正文；微信和邮件渠道内 post/card 自动转为文本；智能机器人渠道使用 Markdown 发送 text/markdown/post/card；邮件和智能机器人渠道的 image 当前不支持，因此会返回渠道错误；飞书行为不变。
 
 响应示例（广播成功）：
 
