@@ -50,6 +50,24 @@ describe("buildChannels", () => {
     expect(channels.wecomAibot?.isAvailable()).toBe(false);
   });
 
+  it("builds an email channel when SMTP is configured", () => {
+    const { channels } = registry.buildChannels(
+      makeConfig({
+        email: {
+          host: "smtp.163.com",
+          port: 465,
+          secure: true,
+          user: "notifier@163.com",
+          password: "authorization-code",
+          from: "notifier@163.com",
+          to: "receiver@example.com",
+        },
+      }),
+    );
+    expect(channels.email?.id).toBe("email");
+    expect(channels.email?.isAvailable()).toBe(true);
+  });
+
   it("wechat channel sends text through the real client", async () => {
     const root = path.join(stateDir, "openclaw-weixin");
     fs.mkdirSync(path.join(root, "accounts"), { recursive: true });

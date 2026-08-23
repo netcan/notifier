@@ -7,6 +7,8 @@ import { WechatLoginManager } from "../wechat/login.js";
 import { createWechatQrDisplay } from "../wechat/qr-notifier.js";
 import { WecomAibotClient } from "../wecom-aibot/client.js";
 import { toWecomAibotPayload } from "../wecom-aibot/convert.js";
+import { EmailClient } from "../email/client.js";
+import { toEmailMessage } from "../email/convert.js";
 import type { Channel, Channels } from "./types.js";
 
 export interface BuiltChannels {
@@ -123,6 +125,15 @@ export function buildChannels(config: Config): BuiltChannels {
       id: "wecom-aibot",
       send: (body) => wecomAibot!.send(toWecomAibotPayload(body)),
       isAvailable: () => wecomAibot!.isAvailable(),
+    };
+  }
+
+  if (config.email) {
+    const client = new EmailClient(config.email);
+    channels.email = {
+      id: "email",
+      send: (body) => client.send(toEmailMessage(body)),
+      isAvailable: () => true,
     };
   }
 

@@ -25,6 +25,13 @@ function allChannelsWithAibot(): Channels {
   };
 }
 
+function allChannelsWithEmail(): Channels {
+  return {
+    ...bothChannels(),
+    email: { id: "email", send: vi.fn().mockResolvedValue(undefined), isAvailable: () => true },
+  };
+}
+
 describe("POST /api/v1/messages — single feishu (backward compat)", () => {
   let agent: MockAgent;
   let client: FeishuClient;
@@ -118,6 +125,18 @@ describe("POST /api/v1/messages — channel routing", () => {
     expect(channels.feishu!.send).not.toHaveBeenCalled();
     expect(channels.wechat!.send).not.toHaveBeenCalled();
     expect(channels.wecomAibot!.send).toHaveBeenCalledWith(expect.objectContaining({ type: "markdown" }));
+  });
+
+  it("channel=email sends only to email", async () => {
+    const channels = allChannelsWithEmail();
+    const app = createApp(channels);
+    const res = await request(app)
+      .post("/api/v1/messages")
+      .send({ type: "text", text: "hi", channel: "email" });
+    expect(res.status).toBe(200);
+    expect(channels.feishu!.send).not.toHaveBeenCalled();
+    expect(channels.wechat!.send).not.toHaveBeenCalled();
+    expect(channels.email!.send).toHaveBeenCalledWith(expect.objectContaining({ type: "text" }));
   });
 
   it("channel=wechat when not configured returns 400", async () => {

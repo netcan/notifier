@@ -1,6 +1,6 @@
 # notifier
 
-统一消息推送服务。通过飞书自定义机器人 webhook、微信私信（iLink 协议）和企业微信智能机器人长连接发送消息，对外提供统一的 HTTP 接口，默认广播到所有已配置渠道。
+统一消息推送服务。通过飞书自定义机器人 webhook、微信私信（iLink 协议）、企业微信智能机器人长连接和 SMTP 邮件发送消息，对外提供统一的 HTTP 接口，默认广播到所有已配置渠道。
 
 ## 快速开始
 
@@ -23,11 +23,20 @@ npm run dev
 | WECOM_AIBOT_BOT_ID | 否** | - | 企业微信智能机器人 API 模式的 Bot ID |
 | WECOM_AIBOT_SECRET | 否** | - | 企业微信智能机器人 API 模式 Secret |
 | WECOM_AIBOT_CHAT_ID | 否 | - | 发送目标：单聊填成员 `userid`，内部群填 `chatid`；未填时连接后会在日志打印候选值 |
+| EMAIL_SMTP_HOST | 否*** | - | SMTP 主机；163 邮箱填 `smtp.163.com` |
+| EMAIL_SMTP_PORT | 否 | 465 | SMTP 端口 |
+| EMAIL_SMTP_SECURE | 否 | true | 使用 TLS 直连；163 的 465 端口填 `true` |
+| EMAIL_SMTP_USER | 否*** | - | SMTP 用户名，163 填完整邮箱地址 |
+| EMAIL_SMTP_PASSWORD | 否*** | - | SMTP 客户端授权码，不是邮箱登录密码 |
+| EMAIL_FROM | 否 | EMAIL_SMTP_USER | 发件人地址 |
+| EMAIL_TO | 否*** | - | 收件人地址；可用逗号分隔多个地址 |
 | PORT | 否 | 3000 | 监听端口 |
 
 \* 至少配置一个渠道。
 
 \*\* 企业微信智能机器人需同时配置 Bot ID 与 Secret。服务会向企业微信建立 WSS 长连接并自动重连，无需备案域名、可信 IP 或回调 URL；同一个 Bot ID 只能由一个服务持有长连接。首次有人打开机器人或发送消息后，服务会打印 `WECOM_AIBOT_CHAT_ID` 的候选值，确认接收对象后再写入该项并重启服务。
+
+\*\*\* 邮件通路需同时配置 `EMAIL_SMTP_HOST`、`EMAIL_SMTP_USER`、`EMAIL_SMTP_PASSWORD` 和 `EMAIL_TO`。邮件使用纯文本发送，post/card 自动转为文本，image 不支持。
 
 ## API
 
@@ -43,11 +52,11 @@ curl -X POST http://localhost:3000/api/v1/messages \
 
 | 字段 | 类型 | 默认 | 说明 |
 |------|------|------|------|
-| `channel` | `"all" \| "feishu" \| "wechat" \| "wecom-aibot"` | `"all"` | 目标渠道，默认广播 |
+| `channel` | `"all" \| "feishu" \| "wechat" \| "wecom-aibot" \| "email"` | `"all"` | 目标渠道，默认广播 |
 
 微信渠道消息固定发给扫码登录者本人（token 登录时绑定的 `ilink_user_id`）；企业微信智能机器人渠道固定发给 `WECOM_AIBOT_CHAT_ID`。
 
-支持类型：text、markdown、post、image、card。微信渠道内 post/card 自动转为文本；智能机器人渠道使用 Markdown 发送 text/markdown/post/card；智能机器人渠道的 image 需要先上传取得 `media_id`，当前 API 不支持，因此会返回渠道错误；飞书行为不变。
+支持类型：text、markdown、post、image、card。微信和邮件渠道内 post/card 自动转为文本；智能机器人渠道使用 Markdown 发送 text/markdown/post/card；邮件和智能机器人渠道的 image 当前不支持，因此会返回渠道错误；飞书行为不变。
 
 响应示例（广播成功）：
 

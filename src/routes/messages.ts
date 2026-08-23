@@ -2,7 +2,7 @@ import { Router } from "express";
 import type { Channel, Channels } from "../channels/types.js";
 import { formatZodError, sendMessageSchema } from "../schemas.js";
 
-function resolveTargets(channels: Channels, channel: "all" | "feishu" | "wechat" | "wecom-aibot"): Channel[] {
+function resolveTargets(channels: Channels, channel: "all" | "feishu" | "wechat" | "wecom-aibot" | "email"): Channel[] {
   if (channel === "all") return Object.values(channels);
   if (channel === "wecom-aibot") return channels.wecomAibot ? [channels.wecomAibot] : [];
   const target = channels[channel];

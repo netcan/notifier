@@ -10,6 +10,15 @@ const envSchema = z.object({
   WECOM_AIBOT_BOT_ID: z.string().min(1).optional(),
   WECOM_AIBOT_SECRET: z.string().min(1).optional(),
   WECOM_AIBOT_CHAT_ID: z.string().min(1).optional(),
+  EMAIL_SMTP_HOST: z.string().min(1).optional(),
+  EMAIL_SMTP_PORT: z.coerce.number().int().positive().optional(),
+  EMAIL_SMTP_SECURE: z
+    .preprocess((val) => (typeof val === "string" ? val === "true" : val), z.boolean())
+    .optional(),
+  EMAIL_SMTP_USER: z.string().min(1).optional(),
+  EMAIL_SMTP_PASSWORD: z.string().min(1).optional(),
+  EMAIL_FROM: z.string().min(1).optional(),
+  EMAIL_TO: z.string().min(1).optional(),
   PORT: z.coerce.number().int().positive().default(3000),
 });
 
@@ -17,6 +26,7 @@ export interface Config {
   feishu?: { webhookUrl: string; secret?: string };
   wechat?: { autoLogin: boolean };
   wecomAibot?: { botId: string; secret: string; chatId?: string };
+  email?: { host: string; port: number; secure: boolean; user: string; password: string; from: string; to: string };
   port: number;
 }
 
@@ -56,10 +66,42 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
       }
     : undefined;
 
-  if (!feishu && !wechat && !wecomAibot) {
+  const emailValues = {
+    host: parsed.data.EMAIL_SMTP_HOST,
+    user: parsed.data.EMAIL_SMTP_USER,
+    password: parsed.data.EMAIL_SMTP_PASSWORD,
+    to: parsed.data.EMAIL_TO,
+  };
+  const emailEnvironmentNames = {
+    host: "EMAIL_SMTP_HOST",
+    user: "EMAIL_SMTP_USER",
+    password: "EMAIL_SMTP_PASSWORD",
+    to: "EMAIL_TO",
+  };
+  const hasEmailSetting = Object.values({ ...emailValues, from: parsed.data.EMAIL_FROM })
+    .some((value) => value !== undefined);
+  const missingEmailSettings = Object.entries(emailValues)
+    .filter(([, value]) => value === undefined)
+    .map(([key]) => emailEnvironmentNames[key as keyof typeof emailEnvironmentNames]);
+  if (hasEmailSetting && missingEmailSettings.length > 0) {
+    throw new Error(`invalid environment: ${missingEmailSettings.join(", ")} required when configuring email`);
+  }
+  const email = hasEmailSetting
+    ? {
+        host: emailValues.host!,
+        port: parsed.data.EMAIL_SMTP_PORT ?? 465,
+        secure: parsed.data.EMAIL_SMTP_SECURE ?? true,
+        user: emailValues.user!,
+        password: emailValues.password!,
+        from: parsed.data.EMAIL_FROM ?? emailValues.user!,
+        to: emailValues.to!,
+      }
+    : undefined;
+
+  if (!feishu && !wechat && !wecomAibot && !email) {
     throw new Error(
-      "invalid environment: at least one channel is required (FEISHU_WEBHOOK_URL, WECHAT_STATE_DIR, or WECOM_AIBOT_*)",
+      "invalid environment: at least one channel is required (FEISHU_WEBHOOK_URL, WECHAT_STATE_DIR, WECOM_AIBOT_*, or EMAIL_SMTP_*)",
     );
   }
-  return { feishu, wechat, wecomAibot, port: parsed.data.PORT };
+  return { feishu, wechat, wecomAibot, email, port: parsed.data.PORT };
 }

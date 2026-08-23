@@ -39,6 +39,28 @@ describe("loadConfig", () => {
     expect(cfg.wecomAibot).toEqual({ botId: "bot-id", secret: "bot-secret", chatId: undefined });
   });
 
+  it("accepts SMTP email config", () => {
+    const cfg = loadConfig({
+      EMAIL_SMTP_HOST: "smtp.163.com",
+      EMAIL_SMTP_USER: "notifier@163.com",
+      EMAIL_SMTP_PASSWORD: "authorization-code",
+      EMAIL_TO: "receiver@example.com",
+    });
+    expect(cfg.email).toEqual({
+      host: "smtp.163.com",
+      port: 465,
+      secure: true,
+      user: "notifier@163.com",
+      password: "authorization-code",
+      from: "notifier@163.com",
+      to: "receiver@example.com",
+    });
+  });
+
+  it("rejects partial SMTP email config", () => {
+    expect(() => loadConfig({ EMAIL_SMTP_HOST: "smtp.163.com" })).toThrow(/EMAIL_SMTP_USER/);
+  });
+
   it("does not enable wechat from WECHAT_AUTO_LOGIN alone", () => {
     const cfg = loadConfig({ FEISHU_WEBHOOK_URL: "https://open.feishu.cn/hook/x", WECHAT_AUTO_LOGIN: "false" });
     expect(cfg.wechat).toBeUndefined();
