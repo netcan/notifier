@@ -36,7 +36,7 @@ npm run dev
 
 \*\* 企业微信智能机器人需同时配置 Bot ID 与 Secret。服务会向企业微信建立 WSS 长连接并自动重连，无需备案域名、可信 IP 或回调 URL；同一个 Bot ID 只能由一个服务持有长连接。首次有人打开机器人或发送消息后，服务会打印 `WECOM_AIBOT_CHAT_ID` 的候选值，确认接收对象后再写入该项并重启服务。
 
-\*\*\* 邮件通路需同时配置 `EMAIL_SMTP_HOST`、`EMAIL_SMTP_USER`、`EMAIL_SMTP_PASSWORD` 和 `EMAIL_TO`。邮件使用纯文本发送，post/card 自动转为文本，image 不支持。
+\*\*\* 邮件通路需同时配置 `EMAIL_SMTP_HOST`、`EMAIL_SMTP_USER`、`EMAIL_SMTP_PASSWORD` 和 `EMAIL_TO`。Markdown 邮件会渲染为富文本 HTML，并保留纯文本回退；post/card 自动转为文本，image 不支持。
 
 ## API
 
