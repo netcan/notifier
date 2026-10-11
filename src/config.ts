@@ -1,4 +1,11 @@
 import { z } from "zod";
+import { isIP } from "node:net";
+
+const hostSchema = z.string().refine((host) => {
+  const family = isIP(host);
+  if (!family || host.includes("%")) return false;
+  return family !== 6 || !new URL(`http://[${host}]`).hostname.startsWith("[::ffff:");
+}, "must be an unscoped IPv4/IPv6 address, not an IPv4-mapped address").brand<"ListenHost">();
 
 const envSchema = z.object({
   FEISHU_WEBHOOK_URL: z.string().url().optional(),
@@ -19,7 +26,8 @@ const envSchema = z.object({
   EMAIL_SMTP_PASSWORD: z.string().min(1).optional(),
   EMAIL_FROM: z.string().min(1).optional(),
   EMAIL_TO: z.string().min(1).optional(),
-  PORT: z.coerce.number().int().positive().default(3000),
+  HOST: hostSchema.optional(),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
 });
 
 export interface Config {
@@ -28,6 +36,7 @@ export interface Config {
   wecomAibot?: { botId: string; secret: string; chatId?: string };
   email?: { host: string; port: number; secure: boolean; user: string; password: string; from: string; to: string };
   port: number;
+  host?: z.infer<typeof hostSchema>;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -103,5 +112,5 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
       "invalid environment: at least one channel is required (FEISHU_WEBHOOK_URL, WECHAT_STATE_DIR, WECOM_AIBOT_*, or EMAIL_SMTP_*)",
     );
   }
-  return { feishu, wechat, wecomAibot, email, port: parsed.data.PORT };
+  return { feishu, wechat, wecomAibot, email, host: parsed.data.HOST, port: parsed.data.PORT };
 }

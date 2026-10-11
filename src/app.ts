@@ -6,6 +6,7 @@ import { createMessagesRouter } from "./routes/messages.js";
 export function createApp(channels: Channels): express.Express {
   const app = express();
   app.use(pinoHttp({ autoLogging: true }));
+  app.get("/healthz", (_req, res) => { res.json({ status: "ok" }); });
   app.use(express.json({ limit: "1mb" }));
   app.use(createMessagesRouter(channels));
 

@@ -32,6 +32,18 @@ function allChannelsWithEmail(): Channels {
   };
 }
 
+describe("GET /healthz", () => {
+  it("reports only HTTP readiness without sending or checking channel availability", async () => {
+    const channels = feishuChannels();
+    channels.feishu!.isAvailable = vi.fn(() => false);
+    const res = await request(createApp(channels)).get("/healthz");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ status: "ok" });
+    expect(channels.feishu!.send).not.toHaveBeenCalled();
+    expect(channels.feishu!.isAvailable).not.toHaveBeenCalled();
+  });
+});
+
 describe("POST /api/v1/messages — single feishu (backward compat)", () => {
   let agent: MockAgent;
   let client: FeishuClient;

@@ -31,6 +31,7 @@ npm run dev
 | EMAIL_FROM | 否 | EMAIL_SMTP_USER | 发件人地址 |
 | EMAIL_TO | 否*** | - | 收件人地址；可用逗号分隔多个地址 |
 | PORT | 否 | 3000 | 监听端口 |
+| HOST | 否 | Node 默认监听 | IPv4/IPv6 字面地址；`::1` 仅允许本机 IPv6；不接受主机名、方括号、作用域或 IPv4 映射地址 |
 
 \* 至少配置一个渠道。
 
@@ -39,6 +40,10 @@ npm run dev
 \*\*\* 邮件通路需同时配置 `EMAIL_SMTP_HOST`、`EMAIL_SMTP_USER`、`EMAIL_SMTP_PASSWORD` 和 `EMAIL_TO`。Markdown 邮件会渲染为富文本 HTML，并保留纯文本回退；post/card 自动转为文本，image 不支持。
 
 ## API
+
+### GET /healthz — HTTP 就绪
+
+返回 `200 {"status":"ok"}`。此接口不调用任何消息渠道，也不证明渠道凭据有效或消息可送达。
 
 ### POST /api/v1/messages — 发送消息
 
@@ -77,3 +82,41 @@ npm run typecheck  # tsc --noEmit
 npm run lint       # eslint
 npm run build && npm start  # 生产运行
 ```
+
+## Windows 常驻部署与更新
+
+在用户目录克隆仓库，在 ignored `.env` 中配置消息渠道。仅供本机 IPv6 使用时设置：
+
+```dotenv
+HOST=::1
+PORT=3001
+```
+
+安装 Node.js 后，在仓库根目录执行：
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/install-service.ps1
+```
+
+脚本安装锁定依赖、构建生产代码，注册并立即启动 `Notifier-Service`。任务在当前用户登录时
+自动运行，因此无人值守启动依赖该机器已有的自动登录设置；异常退出每分钟重启一次，最多 5 次。
+重复启动不会多开实例。就绪检查直连 IPv6，不经过系统代理，也不发送测试消息。
+
+后续更新复用同一入口，`.env` 不随 Git 更新覆盖：
+
+```powershell
+git pull --ff-only
+if ($LASTEXITCODE -ne 0) { throw 'pull failed' }
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/install-service.ps1
+```
+
+部署会停止本项目原任务和 Node 进程，重新安装、构建并检查新实例。构建失败保持停止并返回非零状态；
+端口被其他进程占用时拒绝启动，不关闭其他进程。启动和渠道日志保存在 ignored
+`outputs/service_logs/`，每次启动清理超过 30 天的日志。停止服务：
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/install-service.ps1 -Action Stop
+```
+
+Windows 生命周期隔离验证使用临时目录、独立任务和 fake 渠道配置：
+`powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/windows-service.test.ps1`。

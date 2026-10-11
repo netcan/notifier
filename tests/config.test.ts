@@ -2,6 +2,24 @@ import { describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.js";
 
 describe("loadConfig", () => {
+  it("preserves the default listener and accepts explicit IPv4/IPv6 hosts", () => {
+    const base = { FEISHU_WEBHOOK_URL: "https://example.invalid/hook" };
+    expect(loadConfig(base).host).toBeUndefined();
+    for (const host of ["127.0.0.1", "::1", "2001:db8::1"]) {
+      expect(loadConfig({ ...base, HOST: host, PORT: "3001" })).toMatchObject({ host, port: 3001 });
+    }
+  });
+
+  it.each(["", "localhost", "[::1]", "[::1]:3001", "127.0.0.1:3001", "fe80::1%2", "::ffff:127.0.0.1", "0:0:0:0:0:ffff:7f00:1"])(
+    "rejects invalid or ambiguous HOST %s", (host) => {
+      expect(() => loadConfig({ FEISHU_WEBHOOK_URL: "https://example.invalid/hook", HOST: host })).toThrow(/HOST/);
+    },
+  );
+
+  it.each(["0", "-1", "65536", "2.5", "invalid", ""])("rejects PORT %s", (port) => {
+    expect(() => loadConfig({ FEISHU_WEBHOOK_URL: "https://example.invalid/hook", PORT: port })).toThrow(/PORT/);
+  });
+
   it("accepts feishu-only config", () => {
     const cfg = loadConfig({ FEISHU_WEBHOOK_URL: "https://open.feishu.cn/hook/x" });
     expect(cfg.feishu?.webhookUrl).toBe("https://open.feishu.cn/hook/x");
